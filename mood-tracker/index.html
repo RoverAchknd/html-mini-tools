@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mood | Gain | State - Daily Tracker</title>
+<style>
+:root{
+  --bg:#f4f6f9; --surface:#ffffff; --surface2:#f8fafc; --line:#e2e7ee;
+  --text:#1e2733; --muted:#6c7887; --faint:#98a3b2;
+  --primary:#2f6fed; --primary-soft:#eaf1ff;
+  --ok:#16855a; --ok-soft:#e7f6ef; --err:#c53c3c; --err-soft:#fdecec; --warn-soft:#fff5e4;
+  --c-entry:#2f6fed; --c-data:#0f9488; --c-month:#7a55d6; --c-year:#d97706;
+  --radius:12px; --shadow:0 1px 2px rgba(20,30,50,.05),0 8px 26px rgba(20,30,50,.055);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  font-size:14px; line-height:1.6; -webkit-font-smoothing:antialiased;
+}
+.app{max-width:1180px;margin:0 auto;padding:26px 20px 60px}
+.topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:20px}
+.brand h1{font-size:24px;margin:0 0 4px;letter-spacing:.3px}
+.brand p{margin:0;color:var(--muted);font-size:13px}
+.topstat{display:flex;gap:10px;flex-wrap:wrap}
+.topstat .chip{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:12px;color:var(--muted);box-shadow:var(--shadow)}
+.topstat .chip b{color:var(--text);font-size:14px;margin-left:5px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:18px;background:var(--surface);padding:7px;border-radius:var(--radius);border:1px solid var(--line);box-shadow:var(--shadow)}
+.tab{border:0;background:transparent;border-radius:9px;padding:11px 8px;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;transition:.18s;border-bottom:3px solid transparent}
+.tab:hover{background:var(--surface2);color:var(--text)}
+.tab.active{color:var(--text);background:var(--surface2)}
+.tab[data-tab="entry"].active{border-bottom-color:var(--c-entry);color:var(--c-entry)}
+.tab[data-tab="data"].active{border-bottom-color:var(--c-data);color:var(--c-data)}
+.tab[data-tab="month"].active{border-bottom-color:var(--c-month);color:var(--c-month)}
+.tab[data-tab="year"].active{border-bottom-color:var(--c-year);color:var(--c-year)}
+.panel{display:none;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px}
+.panel.active{display:block;animation:fade .22s ease}
+@keyframes fade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.panel-head{display:flex;align-items:baseline;justify-content:space-between;gap:14px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:20px}
+.panel-head h2{margin:0;font-size:18px}
+.panel-head h2::before{content:"";display:inline-block;width:4px;height:16px;border-radius:3px;background:var(--accent,var(--primary));margin-right:10px;vertical-align:-2px}
+#panel-entry{--accent:var(--c-entry)} #panel-data{--accent:var(--c-data)}
+#panel-month{--accent:var(--c-month)} #panel-year{--accent:var(--c-year)}
+.hint{color:var(--muted);font-size:12px}
+h3.sec{font-size:15px;margin:26px 0 12px;padding-left:10px;border-left:3px solid var(--accent,var(--primary))}
+h4{margin:0 0 10px;font-size:14px}
+small{color:var(--muted);font-weight:400}
+.muted{color:var(--muted)}
+.hidden{display:none !important}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field.wide{grid-column:1/-1}
+.field>span{font-size:13px;font-weight:600}
+.field em{color:var(--err);font-style:normal}
+.field input{border:1px solid var(--line);background:var(--surface2);border-radius:9px;padding:10px 12px;font-size:14px;color:var(--text);outline:none;transition:.15s;width:100%}
+.field input:focus{border-color:var(--primary);background:var(--surface);box-shadow:0 0 0 3px var(--primary-soft)}
+.field small{font-size:11.5px;line-height:1.5}
+.form-actions{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:9px;padding:9px 18px;font-size:13.5px;font-weight:600;cursor:pointer;transition:.15s}
+.btn:hover{border-color:var(--primary);color:var(--primary)}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.primary:hover{background:#255fd4;color:#fff}
+.btn.ghost{background:var(--surface2)}
+.btn.danger{color:var(--err);border-color:#f0caca}
+.btn.danger:hover{background:var(--err-soft);border-color:var(--err)}
+.btn.small{padding:5px 10px;font-size:12px;font-weight:500;border-radius:7px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.msg{margin-top:14px;border-radius:9px;padding:10px 14px;font-size:13px;line-height:1.7;display:none}
+.msg.show{display:block}
+.msg.ok{background:var(--ok-soft);color:var(--ok);border:1px solid #bfe6d2}
+.msg.error{background:var(--err-soft);color:var(--err);border:1px solid #f3c9c9}
+.msg.info{background:var(--primary-soft);color:#2454b5;border:1px solid #cfe0ff}
+.msg ul{margin:5px 0 0;padding-left:20px}
+.rules{margin-top:22px;background:var(--surface2);border:1px dashed var(--line);border-radius:10px;padding:13px 16px;font-size:12.5px;color:var(--muted);line-height:1.9}
+.rules b{color:var(--text)}
+.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.toolbar input[type=text],.toolbar select,select.sel{background:var(--surface2);border:1px solid var(--line);border-radius:9px;padding:8px 11px;font-size:13px;color:var(--text);outline:none}
+.toolbar input[type=text]:focus,select.sel:focus{border-color:var(--primary)}
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:9px 11px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{background:var(--surface2);font-weight:600;color:var(--muted);position:sticky;top:0;z-index:1}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#f7faff}
+td.num{font-variant-numeric:tabular-nums}
+.kw-chip{display:inline-block;background:var(--primary-soft);color:#2454b5;border-radius:6px;padding:1px 7px;margin:1px 3px 1px 0;font-size:12px}
+.link{border:0;background:none;color:var(--primary);cursor:pointer;font-size:13px;padding:0;text-decoration:underline;text-underline-offset:3px}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.card{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:16px}
+.card h4{margin-bottom:12px}
+textarea{width:100%;min-height:150px;border:1px solid var(--line);border-radius:9px;background:var(--surface2);padding:11px 13px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12.5px;color:var(--text);resize:vertical;outline:none;line-height:1.6}
+textarea:focus{border-color:var(--primary);background:var(--surface)}
+.radio-row{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:8px 0 12px}
+.radio-row label{display:flex;align-items:center;gap:5px;cursor:pointer}
+pre.format{background:#f2f5f9;border:1px solid var(--line);border-radius:9px;padding:13px;overflow:auto;font-size:12px;line-height:1.65;margin:0;color:#33405a}
+.period-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.period-bar label{font-weight:600;font-size:13px}
+.summary-meta{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.summary-meta span{background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:7px 13px;font-size:12.5px;color:var(--muted)}
+.summary-meta b{color:var(--text);margin-left:5px}
+.dim-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:16px}
+.dim-card{border:1px solid var(--line);border-radius:11px;padding:16px;background:var(--surface);border-top:3px solid var(--accent)}
+.dim-card h4{display:flex;align-items:center;gap:8px;font-size:15px}
+.dim-card h4 i{width:9px;height:9px;border-radius:50%;background:var(--accent);display:inline-block}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.kpi{background:var(--surface2);border:1px solid var(--line);border-radius:9px;padding:10px 12px}
+.kpi span{display:block;font-size:11.5px;color:var(--muted)}
+.kpi b{font-size:20px;font-variant-numeric:tabular-nums}
+.extreme{margin-top:12px}
+.extreme-head{display:flex;align-items:baseline;gap:9px;margin-bottom:7px;font-size:12.5px}
+.extreme-head span{font-weight:600}
+.extreme-head b{font-size:16px;font-variant-numeric:tabular-nums;color:var(--accent)}
+.extreme-head em{font-style:normal;color:var(--muted);font-size:11.5px}
+table.mini{font-size:12px}
+table.mini th,table.mini td{padding:6px 9px}
+.kw-block{margin-top:24px;border-top:1px solid var(--line);padding-top:18px}
+.bar{width:130px;height:9px;background:#e9eef5;border-radius:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--c-month);border-radius:5px}
+.index-block{margin-top:26px;border-top:1px solid var(--line);padding-top:18px}
+.empty{background:var(--surface2);border:1px dashed var(--line);border-radius:10px;padding:34px;text-align:center;color:var(--muted)}
+footer{margin-top:22px}
+details.rulebook{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 18px;box-shadow:var(--shadow);font-size:12.5px;color:var(--muted)}
+details.rulebook summary{cursor:pointer;font-weight:600;color:var(--text);font-size:13.5px}
+details.rulebook ol{margin:12px 0 0;padding-left:22px;line-height:1.95}
+details.rulebook code{background:#f0f3f8;padding:1px 5px;border-radius:4px;color:#33405a}
+@media(max-width:820px){.grid,.two-col{grid-template-columns:1fr}.tabs{grid-template-columns:repeat(2,1fr)}.field.wide{grid-column:auto}}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <h1>Daily 3D Score Tracker</h1>
+      <p>Mood | Gain | State | single offline file | browser-local persistence | .txt / .md import and export</p>
+    </div>
+    <div class="topstat" id="topStat"></div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="entry">1. Entry</button>
+    <button class="tab" data-tab="data">2. Data</button>
+    <button class="tab" data-tab="month">3. Monthly</button>
+    <button class="tab" data-tab="year">4. Yearly</button>
+  </nav>
+
+  <main>
+    <!-- ============ 1. Entry ============ -->
+    <section class="panel active" id="panel-entry">
+      <div class="panel-head"><h2>Log a daily record</h2><span class="hint">Several records may share a date and each is weighted independently; every save is written to local storage at once</span></div>
+      <form id="entryForm" novalidate>
+        <div class="grid" id="entryFields"></div>
+        <div class="form-actions">
+          <button type="submit" class="btn primary" id="saveBtn">Save record</button>
+          <button type="button" class="btn ghost" id="resetBtn">Reset</button>
+          <button type="button" class="btn ghost hidden" id="cancelEditBtn">Cancel edit</button>
+        </div>
+        <div id="formMsg" class="msg"></div>
+      </form>
+      <div class="rules">
+        <b>Input rules:</b> the date must be a real calendar date; all three dimension scores are <b>integers between -100 and 100</b>; weight is <b>0.1 to 10 with at most one decimal</b>; keywords are <b>comma separated</b>, optional, may contain inner spaces, and repeats inside one record are counted per occurrence; keywords must not contain a pipe <code>|</code> or a line break.
+      </div>
+    </section>
+
+    <!-- ============ 2. Data management ============ -->
+    <section class="panel" id="panel-data">
+      <div class="panel-head"><h2>Data management</h2><span class="hint">View / edit / delete / import / export / statistics settings</span></div>
+
+      <h3 class="sec">Records</h3>
+      <div class="toolbar">
+        <input type="text" id="filterInput" placeholder="Filter: date / keyword / score" style="min-width:250px">
+        <span class="hint" id="tableCount"></span>
+        <span style="flex:1"></span>
+        <button class="btn small" id="sampleBtn">Load sample data</button>
+        <button class="btn small danger" id="clearBtn">Clear all</button>
+      </div>
+      <div class="table-wrap" id="recordTable"></div>
+
+      <h3 class="sec">Export (.txt / .md)</h3>
+      <div class="toolbar">
+        <select class="sel" id="exportMode">
+          <option value="all">Records + statistics (combined)</option>
+          <option value="records">Records only</option>
+          <option value="stats">Statistics only</option>
+        </select>
+        <select class="sel" id="exportExt"><option value="md">.md</option><option value="txt">.txt</option></select>
+        <button class="btn small" id="downloadBtn">Download file</button>
+        <span class="hint" id="exportSize"></span>
+      </div>
+      <textarea id="exportPreview" spellcheck="false" aria-label="Export preview"></textarea>
+
+      <h3 class="sec">Import (.txt / .md)</h3>
+      <div class="two-col">
+        <div class="card">
+          <h4>Pick a file, or paste the content</h4>
+          <input type="file" id="importFile" accept=".txt,.md,text/plain,text/markdown" style="font-size:12.5px">
+          <div style="margin-top:12px"><textarea id="importText" placeholder="Or paste the file content here" spellcheck="false"></textarea></div>
+          <div class="radio-row" style="margin-top:12px">
+            <label><input type="radio" name="importMode" value="append" checked>Append to existing data</label>
+            <label><input type="radio" name="importMode" value="replace">Replace all existing data</label>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button class="btn small primary" id="parseBtn">Parse and validate</button>
+            <button class="btn small" id="importBtn">Import (every row must be valid)</button>
+            <button class="btn small" id="importSkipBtn">Skip invalid rows</button>
+          </div>
+          <div id="importResult" class="msg"></div>
+        </div>
+        <div class="card">
+          <h4>File format (strict, per-line errors)</h4>
+          <pre class="format"># Daily 3D Score Tracker | export file
+# Version: 1.0
+# Conventions: ...
+
+## Daily Records
+# fields: date|mood|gain|state|weight|keywords
+2026-11-01|60|30|20|1.5|exercise,reading,exercise
+2026-11-01|-20|70|0|3.0|exercise,review
+2026-12-03|80|90|75|2.0|project,exercise
+
+## Statistics
+(snapshot taken at export time; ignored on import, statistics are recomputed from the records)</pre>
+          <p class="hint" style="margin:12px 0 0;line-height:1.9">
+            | One record per line, exactly 6 fields separated by a pipe <code>|</code> (the full-width pipe is converted automatically).<br>
+            | Lines starting with <code>#</code> are comments; <code>## Daily Records</code> and <code>## Statistics</code> delimit sections; blank lines are ignored.<br>
+            | Files made of record lines only (no section headings) are accepted too.<br>
+            | Validated: real calendar date, score range and integer form, weight range and one decimal, field count, no pipe in keywords.<br>
+            | Errors are reported by line number; a <code>## Statistics</code> block inside the file is <b>never</b> counted - everything is recomputed from the imported records.
+          </p>
+        </div>
+      </div>
+
+      <h3 class="sec">Statistics settings (change any time, recomputed at once)</h3>
+      <div class="toolbar">
+        <label class="hint">Result decimals
+          <select class="sel" id="setDecimals"><option value="2">2 (rounded)</option><option value="3">3</option><option value="4">4</option><option value="full">Full precision</option></select>
+        </label>
+        <label class="hint">Tied extremes
+          <select class="sel" id="setTie"><option value="all">List every tied record</option><option value="earliestDate">Earliest date only</option><option value="largestWeight">Largest weight only</option><option value="earliestCreated">First entered only</option></select>
+        </label>
+      </div>
+    </section>
+
+    <!-- ============ 3. Monthly summary ============ -->
+    <section class="panel" id="panel-month">
+      <div class="panel-head"><h2>Monthly summary</h2><span class="hint">Grouped by year-month (calendar month); the same month in different years is never merged</span></div>
+      <div class="period-bar"><label for="monthSelect">Month</label><select class="sel" id="monthSelect"></select><span class="hint" id="monthCount"></span></div>
+      <div id="monthBody"></div>
+      <div id="monthIndex"></div>
+    </section>
+
+    <!-- ============ 4. Yearly summary ============ -->
+    <section class="panel" id="panel-year">
+      <div class="panel-head"><h2>Yearly summary</h2><span class="hint">Grouped by calendar year, 1 January to 31 December</span></div>
+      <div class="period-bar"><label for="yearSelect">Year</label><select class="sel" id="yearSelect"></select><span class="hint" id="yearCount"></span></div>
+      <div id="yearBody"></div>
+      <div id="yearIndex"></div>
+    </section>
+  </main>
+
+  <footer>
+    <details class="rulebook">
+      <summary>Statistical conventions used here (each one confirmed; to change them see CONFIG in the source)</summary>
+      <ol>
+        <li>Several records may share a date. Each one is <b>weighted independently</b> in every statistic; there is no per-day merge.</li>
+        <li>Weighted mean = <code>Σ(score x weight) / Σweight</code>; arithmetic mean = <code>Σscore / record count</code>.</li>
+        <li>Max / min are taken from the <b>raw score</b>, and each matching record is listed with its date, all three dimension scores, weight and keywords; <b>every tie is listed</b>.</li>
+        <li>Monthly figures are grouped by <code>YYYY-MM</code>, yearly figures by calendar year <code>YYYY</code> (1/1-12/31); neither merges the same month across years.</li>
+        <li>Keywords are comma separated, trimmed, <b>case sensitive</b>, and inner spaces are preserved; repeats inside one record <b>count once per occurrence</b>.</li>
+        <li>Keyword frequency = <b>total occurrences</b>; weight product = <code>Σ(occurrences of the word in a record x that record's weight)</code>.</li>
+        <li>The keyword table is sorted by <b>weight product, descending</b>; ties are broken by keyword, ascending.</li>
+        <li>An imported <code>## Statistics</code> block is <b>always ignored</b>; only the daily records are taken and everything is recomputed locally.</li>
+        <li>Scores are integers (-100 to 100); weights carry one decimal (0.1 to 10); results default to 2 decimals and can be changed under Data management.</li>
+      </ol>
+    </details>
+  </footer>
+</div>
+
+<script>
+'use strict';
+
+/* ==== PURE LOGIC START ==== */
+/* ------------------------------------------------------------------
+   1. CONFIG / DIMENSIONS - every convention and tunable lives here, for easy extension.
+   To add a dimension, add one entry to DIMENSIONS: form, table, statistics and
+   exports all follow automatically.
+   ------------------------------------------------------------------ */
+const CONFIG = {
+  VERSION: '1.0',
+  STORAGE_KEY: 'daily3d_stats_v1',
+  SCORE_MIN: -100,
+  SCORE_MAX: 100,
+  SCORE_DECIMALS: 0,            // confirmed: integer scores only
+  WEIGHT_MIN: 0.1,
+  WEIGHT_MAX: 10,
+  WEIGHT_DECIMALS: 1,           // confirmed: one decimal
+  KEYWORD_SPLIT: /[,\uFF0C]/,         // confirmed: ASCII or full-width comma
+  KEYWORD_TRIM: true,           // confirmed: trim surrounding whitespace
+  KEYWORD_LOWERCASE: false,     // confirmed: case sensitive
+  WEIGHTED_MEAN: 'normalized',  // confirmed: Σ(score*weight)/Σweight
+  EXTREME_BASIS: 'raw',         // confirmed: extremes from raw scores
+  EXTREME_TIE: 'all',           // confirmed: list every tie
+  KEYWORD_FREQ: 'occurrences',  // confirmed: total occurrences
+  KEYWORD_SORT: 'weightProduct',// confirmed: sort by weight product, descending
+  MONTH_MODE: 'year-month',     // confirmed: group by year-month
+  IMPORT_STATS_POLICY: 'recompute', // confirmed: import records only, recompute locally
+  RESULT_DECIMALS: 2,
+  RESULT_FULL_PRECISION: false
+};
+
+const DIMENSIONS = [
+  { key: 'mood',  label: 'Mood',  color: '#e0625b' },
+  { key: 'gain',  label: 'Gain',  color: '#d99a2b' },
+  { key: 'state', label: 'State', color: '#3f8fd0' }
+];
+
+/* ------------------------------------------------------------------
+   2. Utils - validation / formatting / keyword handling (no DOM dependency)
+   ------------------------------------------------------------------ */
+const Utils = {
+  pad2(n){ return String(n).padStart(2, '0'); },
+  todayISO(){
+    const d = new Date();
+    return d.getFullYear() + '-' + Utils.pad2(d.getMonth() + 1) + '-' + Utils.pad2(d.getDate());
+  },
+  isValidDate(s){
+    if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+    const p = s.split('-').map(Number), y = p[0], m = p[1], d = p[2];
+    if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+    const dt = new Date(y, m - 1, d);
+    return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+  },
+  round(n, digits){ const f = Math.pow(10, digits); return Math.round(n * f) / f; },
+  fmt(n){
+    if (n === null || n === undefined || typeof n !== 'number' || !isFinite(n)) return '-';
+    if (CONFIG.RESULT_FULL_PRECISION) return String(n);
+    return n.toFixed(CONFIG.RESULT_DECIMALS);
+  },
+  esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[c]);
+  },
+  normalizeKeywords(text){
+    if (text == null) return [];
+    return String(text).split(CONFIG.KEYWORD_SPLIT)
+      .map(k => CONFIG.KEYWORD_TRIM ? String(k).trim() : String(k))
+      .map(k => CONFIG.KEYWORD_LOWERCASE ? k.toLowerCase() : k)
+      .filter(k => k.length > 0);
+  },
+  keywordText(arr){ return (arr || []).join(','); },
+  parseScore(raw){
+    const s = String(raw == null ? '' : raw).trim();
+    const N = CONFIG.SCORE_DECIMALS;
+    const re = N === 0 ? /^-?\d+$/ : new RegExp('^-?\\d+(?:\\.\\d{1,' + N + '})?$');
+    if (!s || !re.test(s)) return { ok:false, error:'Score must be ' + (N === 0 ? 'an integer' : 'at most ' + N + ' decimals') + ' (received "' + s + '")' };
+    const v = Number(s);
+    if (v < CONFIG.SCORE_MIN || v > CONFIG.SCORE_MAX) return { ok:false, error:'Score out of range ' + CONFIG.SCORE_MIN + '~' + CONFIG.SCORE_MAX + ' (received ' + s + ')' };
+    return { ok:true, value:v };
+  },
+  parseWeight(raw){
+    const s = String(raw == null ? '' : raw).trim();
+    if (!/^\d+(?:\.\d)?$/.test(s)) return { ok:false, error:'Weight must be 0.1~10 with at most one decimal (received "' + s + '")' };
+    const v = Number(s);
+    if (v < CONFIG.WEIGHT_MIN || v > CONFIG.WEIGHT_MAX) return { ok:false, error:'Weight out of range ' + CONFIG.WEIGHT_MIN + '~' + CONFIG.WEIGHT_MAX + ' (received ' + s + ')' };
+    return { ok:true, value:v };
+  },
+  makeId(){ return 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+};
+
+/* ------------------------------------------------------------------
+   3. Stats - every statistical convention (pure functions: records in, no side effects)
+   ------------------------------------------------------------------ */
+const Stats = {
+  groupBy(records, keyFn){
+    const m = {};
+    records.forEach(r => { const k = keyFn(r); (m[k] = m[k] || []).push(r); });
+    return m;
+  },
+  groupByMonth(records){ return Stats.groupBy(records, r => String(r.date).slice(0, 7)); },
+  groupByYear(records){ return Stats.groupBy(records, r => String(r.date).slice(0, 4)); },
+  dateRange(records){
+    if (!records.length) return '-';
+    const ds = records.map(r => r.date).sort();
+    return ds[0] === ds[ds.length - 1] ? ds[0] : ds[0] + ' ~ ' + ds[ds.length - 1];
+  },
+  pickExtreme(list){
+    if (CONFIG.EXTREME_TIE === 'all' || list.length <= 1) return list.slice();
+    const keyFn = ({
+      earliestDate:    r => r.date,
+      largestWeight:   r => -Number(r.weight),
+      earliestCreated: r => r.createdAt || 0
+    })[CONFIG.EXTREME_TIE] || (r => r.date);
+    const arr = list.slice().sort((a, b) => {
+      const ka = keyFn(a), kb = keyFn(b);
+      return ka < kb ? -1 : ka > kb ? 1 : 0;
+    });
+    return [arr[0]];
+  },
+  dimensionSummary(records, def){
+    const n = records.length;
+    if (!n) return { def, count:0, weightedMean:null, arithmeticMean:null, max:null, min:null, maxRecords:[], minRecords:[] };
+    let sw = 0, wsum = 0, ssum = 0, mx = -Infinity, mn = Infinity;
+    records.forEach(r => {
+      const s = Number(r[def.key]), w = Number(r.weight);
+      sw += s * w; wsum += w; ssum += s;
+      if (s > mx) mx = s;
+      if (s < mn) mn = s;
+    });
+    return {
+      def, count:n,
+      weightedMean: CONFIG.WEIGHTED_MEAN === 'normalized' ? (wsum === 0 ? null : sw / wsum) : sw / n,
+      arithmeticMean: ssum / n,
+      max: mx, min: mn,
+      maxRecords: Stats.pickExtreme(records.filter(r => Number(r[def.key]) === mx)),
+      minRecords: Stats.pickExtreme(records.filter(r => Number(r[def.key]) === mn))
+    };
+  },
+  keywordSummary(records){
+    const m = new Map();
+    records.forEach(r => {
+      const counts = new Map();
+      (r.keywords || []).forEach(k => counts.set(k, (counts.get(k) || 0) + 1));
+      counts.forEach((c, k) => {
+        const e = m.get(k) || { keyword:k, occurrences:0, recordCount:0, weightProduct:0 };
+        e.occurrences += c;                       // total occurrences
+        e.recordCount += 1;                       // number of contributing records
+        e.weightProduct += c * Number(r.weight);  // Σ(occurrences * record weight)
+        m.set(k, e);
+      });
+    });
+    const arr = Array.from(m.values()).map(e => Object.assign({}, e, {
+      frequency: CONFIG.KEYWORD_FREQ === 'records' ? e.recordCount : e.occurrences
+    }));
+    const primary = CONFIG.KEYWORD_SORT === 'frequency' ? 'frequency' : 'weightProduct';
+    arr.sort((a, b) => {
+      const d = Utils.round(b[primary] - a[primary], 8);
+      if (d !== 0) return d;
+      return String(a.keyword).localeCompare(String(b.keyword), 'en');
+    });
+    return arr;
+  },
+  summarize(records, scope){
+    return {
+      scope,
+      recordCount: records.length,
+      dateRange: Stats.dateRange(records),
+      totalWeight: records.reduce((s, r) => s + Number(r.weight), 0),
+      dimensions: DIMENSIONS.map(d => Stats.dimensionSummary(records, d)),
+      keywords: Stats.keywordSummary(records)
+    };
+  }
+};
+
+/* ------------------------------------------------------------------
+   4. Codec - file encoding and decoding (export text / strict per-line import validation)
+   ------------------------------------------------------------------ */
+const Codec = {
+  recordLine(r){
+    return [r.date]
+      .concat(DIMENSIONS.map(d => String(r[d.key])))
+      .concat([Number(r.weight).toFixed(1), Utils.keywordText(r.keywords)])
+      .join('|');
+  },
+  fieldHeader(){
+    return '# fields: date|' + DIMENSIONS.map(d => d.label.toLowerCase()).join('|') + '|weight|keywords';
+  },
+  header(records){
+    return [
+      '# Daily 3D Score Tracker | export file',
+      '# Version: ' + CONFIG.VERSION,
+      '# Exported at: ' + new Date().toLocaleString('en-US'),
+      '# Record count: ' + records.length,
+      '# Conventions: multiple records per day weighted independently | weighted mean=Σ(score*weight)/Σweight | extremes from raw scores (all ties listed) | frequency=total occurrences | weight product=Σ(occurrences*weight) | sorting=weight product desc | integer scores only | results to ' + CONFIG.RESULT_DECIMALS + ' decimals',
+      ''
+    ];
+  },
+  recordsBlock(records){
+    return [
+      '## Daily Records',
+      Codec.fieldHeader(),
+      '# One record per line, 6 fields separated by a pipe |; lines starting with # are comments; keywords are comma separated and may be empty',
+      ...records.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).map(Codec.recordLine),
+      ''
+    ];
+  },
+  recordsMarkdown(list){
+    if (!list.length) return ['(none)', ''];
+    const head = '| Date | ' + DIMENSIONS.map(d => d.label).join(' | ') + ' | Weight | Keywords |';
+    const sep  = '| --- | ' + DIMENSIONS.map(() => '---').join(' | ') + ' | --- | --- |';
+    const rows = list.map(r => '| ' + r.date + ' | ' + DIMENSIONS.map(d => String(r[d.key])).join(' | ') +
+      ' | ' + Number(r.weight).toFixed(1) + ' | ' + ((r.keywords || []).length ? r.keywords.join(',') : '(empty)') + ' |');
+    return [head, sep].concat(rows).concat(['']);
+  },
+  summaryMarkdown(s){
+    const L = [];
+    L.push('- Records: ' + s.recordCount + ' | Date range: ' + s.dateRange + ' | Total weight: ' + Utils.fmt(s.totalWeight), '');
+    s.dimensions.forEach(x => {
+      L.push('#### ' + x.def.label, '');
+      L.push('| Metric | Value |', '| --- | --- |');
+      L.push('| Weighted mean | ' + Utils.fmt(x.weightedMean) + ' |');
+      L.push('| Arithmetic mean | ' + Utils.fmt(x.arithmeticMean) + ' |');
+      L.push('| Maximum (raw score) | ' + Utils.fmt(x.max) + ' |');
+      L.push('| Minimum (raw score) | ' + Utils.fmt(x.min) + ' |', '');
+      L.push('Records holding the maximum (' + x.maxRecords.length + ' tied):', '');
+      L.push(...Codec.recordsMarkdown(x.maxRecords));
+      L.push('Records holding the minimum (' + x.minRecords.length + ' tied):', '');
+      L.push(...Codec.recordsMarkdown(x.minRecords));
+    });
+    L.push('#### Keywords (weight product, descending)', '');
+    L.push('| Keyword | Frequency (total occurrences) | Records | Weight product |', '| --- | --- | --- | --- |');
+    s.keywords.forEach(k => L.push('| ' + k.keyword + ' | ' + k.frequency + ' | ' + k.recordCount + ' | ' + Utils.fmt(k.weightProduct) + ' |'));
+    if (!s.keywords.length) L.push('| (no keywords) | 0 | 0 | - |');
+    L.push('');
+    return L;
+  },
+  statsBlock(records){
+    const L = [
+      '## Statistics',
+      '# Note: this block is a snapshot taken at export time; it is ignored on import and everything is recomputed from the imported records.',
+      ''
+    ];
+    const months = Stats.groupByMonth(records), years = Stats.groupByYear(records);
+    Object.keys(months).sort().forEach(k => {
+      L.push('### Monthly summary ' + k, '');
+      L.push(...Codec.summaryMarkdown(Stats.summarize(months[k], { type:'month', key:k, label:'Monthly summary ' + k })));
+    });
+    Object.keys(years).sort().forEach(k => {
+      L.push('### Yearly summary ' + k, '');
+      L.push(...Codec.summaryMarkdown(Stats.summarize(years[k], { type:'year', key:k, label:'Yearly summary ' + k })));
+    });
+    return L;
+  },
+  build(mode, records){
+    const H = Codec.header(records);
+    if (mode === 'records') return H.concat(Codec.recordsBlock(records)).join('\n');
+    if (mode === 'stats')   return H.concat(Codec.statsBlock(records)).join('\n');
+    return H.concat(Codec.recordsBlock(records), [''], Codec.statsBlock(records)).join('\n');
+  },
+
+  validateFields(fields, lineNo){
+    const errs = [];
+    const f = fields.slice();
+    while (f.length < 6) f.push('');
+    if (fields.length !== 6) errs.push('Expected 6 fields (' + Codec.fieldHeader().replace('# fields: ', '') + ') but got ' + fields.length);
+    const date = String(f[0]).trim();
+    if (!Utils.isValidDate(date)) errs.push('Invalid date (expected YYYY-MM-DD and a real calendar date, received "' + date + '")');
+    const scores = {};
+    DIMENSIONS.forEach((d, i) => {
+      const r = Utils.parseScore(f[1 + i]);
+      if (!r.ok) errs.push(d.label + ' score: ' + r.error);
+      else scores[d.key] = r.value;
+    });
+    const w = Utils.parseWeight(f[1 + DIMENSIONS.length]);
+    if (!w.ok) errs.push(w.error);
+    const kwRaw = String(f[2 + DIMENSIONS.length]);
+    if (/[|\uFF5C]/.test(kwRaw)) errs.push('Keywords must not contain a pipe |');
+    if (errs.length) return { ok:false, errors:errs.map(e => 'Line ' + lineNo + ': ' + e), record:null };
+    return {
+      ok:true, errors:[],
+      record: Object.assign({ id:Utils.makeId(), createdAt:Date.now(), date:date }, scores,
+        { weight:w.value, keywords:Utils.normalizeKeywords(kwRaw) })
+    };
+  },
+  parse(text){
+    const src = String(text == null ? '' : text)
+      .replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/\uFF5C/g, '|');
+    const lines = src.split('\n');
+    const hasRecordsHeader = lines.some(l => /^\s*##\s*Daily Records\s*$/.test(l));
+    let section = hasRecordsHeader ? 'preamble' : 'records';
+    const records = [], errors = [], infos = [];
+    let hasStats = false, dataLineCount = 0;
+
+    lines.forEach((line, i) => {
+      const no = i + 1, t = line.trim();
+      if (/^##\s*Daily Records\s*$/.test(t)) { section = 'records'; return; }
+      if (/^##\s*Statistics\s*$/.test(t)) { section = 'stats'; hasStats = true; return; }
+      if (/^#{2,6}\s/.test(t)) { section = 'other'; return; }   // any other section heading
+      if (/^#\s/.test(t)) return;                                 // single-line comment
+      if (section !== 'records' || t === '') return;
+      if (/^\s*\|/.test(t)) {
+        errors.push('Line ' + no + ': looks like a Markdown table row, not a valid 6-field record');
+        return;
+      }
+      dataLineCount++;
+      const v = Codec.validateFields(t.split('|').map(x => x.trim()), no);
+      if (v.ok) records.push(v.record);
+      else errors.push(...v.errors);
+    });
+
+    if (hasStats) infos.push('A "## Statistics" section was found: it is ignored, and statistics are recomputed from the imported records.');
+    if (!hasRecordsHeader) infos.push('No "## Daily Records" section found; parsed as a plain list of record lines.');
+    infos.push('Scanned ' + dataLineCount + ' record lines: ' + records.length + ' valid, ' + errors.length + ' errors.');
+    return { records, errors, infos, hasStats, hasRecordsHeader, dataLineCount };
+  }
+};
+/* ==== PURE LOGIC END ==== */
+
+/* ==================================================================
+   5. Persistence layer (localStorage) - decoupled from the statistics layer
+   ================================================================== */
+const SETTINGS_KEY = 'daily3d_settings_v1';
+const Store = {
+  list(){
+    try {
+      const raw = localStorage.getItem(CONFIG.STORAGE_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  },
+  save(records){
+    try { localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(records)); return true; }
+    catch (e) { alert('Could not write to local storage: ' + e.message); return false; }
+  }
+};
+const Settings = {
+  load(){
+    try {
+      const o = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+      if ([2, 3, 4].indexOf(o.resultDecimals) >= 0) CONFIG.RESULT_DECIMALS = o.resultDecimals;
+      if (typeof o.fullPrecision === 'boolean') CONFIG.RESULT_FULL_PRECISION = o.fullPrecision;
+      if (['all','earliestDate','largestWeight','earliestCreated'].indexOf(o.extremeTie) >= 0) CONFIG.EXTREME_TIE = o.extremeTie;
+    } catch (e) { /* fall back to the defaults */ }
+  },
+  save(){
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+        resultDecimals: CONFIG.RESULT_DECIMALS,
+        fullPrecision: CONFIG.RESULT_FULL_PRECISION,
+        extremeTie: CONFIG.EXTREME_TIE
+      }));
+    } catch (e) { /* ignored */ }
+  }
+};
+
+/* ==================================================================
+   6. UI rendering layer
+   ================================================================== */
+const $ = sel => document.querySelector(sel);
+let editingId = null;
+let pendingImport = null;
+
+function showMsg(el, type, lines){
+  el.className = 'msg show ' + type;
+  el.innerHTML = lines.length === 1
+    ? lines[0]
+    : '<ul>' + lines.map(x => '<li>' + x + '</li>').join('') + '</ul>';
+}
+function activateTab(name){
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
+  window.scrollTo({ top:0, behavior:'smooth' });
+}
+
+function buildEntryForm(){
+  $('#entryFields').innerHTML = [
+    '<label class="field"><span>Date <em>*</em></span><input type="date" id="f-date" required></label>',
+    ...DIMENSIONS.map(d => '<label class="field"><span>' + d.label + ' score <em>*</em></span>' +
+      '<input type="number" id="f-' + d.key + '" min="' + CONFIG.SCORE_MIN + '" max="' + CONFIG.SCORE_MAX +
+      '" step="' + (CONFIG.SCORE_DECIMALS === 0 ? 1 : Math.pow(10, -CONFIG.SCORE_DECIMALS)) +
+      '" placeholder="' + CONFIG.SCORE_MIN + ' ~ ' + CONFIG.SCORE_MAX + '"></label>'),
+    '<label class="field"><span>Weight <em>*</em></span><input type="number" id="f-weight" min="0.1" max="10" step="0.1" placeholder="0.1 ~ 10, one decimal"></label>',
+    '<label class="field wide"><span>Keywords (optional)</span><input type="text" id="f-keywords" placeholder="Comma separated, e.g. exercise,reading,exercise">' +
+      '<small>Repeats within one record count per occurrence; trimmed and case sensitive; inner spaces allowed; no | or line break</small></label>'
+  ].join('');
+  $('#f-date').value = Utils.todayISO();
+}
+function resetForm(){
+  editingId = null;
+  $('#entryForm').reset();
+  $('#f-date').value = Utils.todayISO();
+  $('#saveBtn').textContent = 'Save record';
+  $('#cancelEditBtn').classList.add('hidden');
+}
+function saveFromForm(){
+  const errs = [];
+  const date = $('#f-date').value;
+  if (!Utils.isValidDate(date)) errs.push('Invalid date - pick a real calendar date');
+  const scores = {};
+  DIMENSIONS.forEach(d => {
+    const r = Utils.parseScore($('#f-' + d.key).value);
+    if (!r.ok) errs.push(d.label + ': ' + r.error); else scores[d.key] = r.value;
+  });
+  const w = Utils.parseWeight($('#f-weight').value);
+  if (!w.ok) errs.push(w.error);
+  const raw = $('#f-keywords').value;
+  if (/[|\uFF5C\r\n]/.test(raw)) errs.push('Keywords must not contain a pipe | or a line break');
+  if (errs.length) { showMsg($('#formMsg'), 'error', errs); return; }
+
+  const rec = Object.assign({}, scores, { date, weight:w.value, keywords:Utils.normalizeKeywords(raw) });
+  const recs = Store.list();
+  if (editingId) {
+    const i = recs.findIndex(r => r.id === editingId);
+    if (i >= 0) recs[i] = Object.assign({}, recs[i], rec);
+    else recs.push(Object.assign({ id:Utils.makeId(), createdAt:Date.now() }, rec));
+  } else {
+    recs.push(Object.assign({ id:Utils.makeId(), createdAt:Date.now() }, rec));
+  }
+  if (!Store.save(recs)) return;
+  const label = editingId ? 'Updated' : 'Saved';
+  resetForm();
+  renderAll();
+  showMsg($('#formMsg'), 'ok', [label + ': ' + date + ' (several records may share a date; each is weighted independently)']);
+}
+function editRecord(id){
+  const r = Store.list().find(x => x.id === id);
+  if (!r) return;
+  editingId = id;
+  $('#f-date').value = r.date;
+  DIMENSIONS.forEach(d => { $('#f-' + d.key).value = r[d.key]; });
+  $('#f-weight').value = Number(r.weight).toFixed(1);
+  $('#f-keywords').value = Utils.keywordText(r.keywords);
+  $('#saveBtn').textContent = 'Update record';
+  $('#cancelEditBtn').classList.remove('hidden');
+  activateTab('entry');
+  showMsg($('#formMsg'), 'info', ['Editing the record for ' + r.date + '. Click "Update record" when done.']);
+}
+function deleteRecord(id){
+  const r = Store.list().find(x => x.id === id);
+  if (!r || !confirm('Delete the record for ' + r.date + '? This cannot be undone.')) return;
+  Store.save(Store.list().filter(x => x.id !== id));
+  if (editingId === id) resetForm();
+  renderAll();
+}
+
+function renderTopStat(){
+  const recs = Store.list();
+  const months = Object.keys(Stats.groupByMonth(recs)).length;
+  const years = Object.keys(Stats.groupByYear(recs)).length;
+  $('#topStat').innerHTML =
+    '<span class="chip">Records<b>' + recs.length + '</b></span>' +
+    '<span class="chip">Months<b>' + months + '</b></span>' +
+    '<span class="chip">Years<b>' + years + '</b></span>';
+}
+function renderData(){
+  const recs = Store.list();
+  const q = ($('#filterInput').value || '').trim().toLowerCase();
+  const shown = recs.filter(r => {
+    if (!q) return true;
+    return r.date.indexOf(q) >= 0 ||
+      (r.keywords || []).some(k => k.toLowerCase().indexOf(q) >= 0) ||
+      DIMENSIONS.some(d => String(r[d.key]).indexOf(q) >= 0);
+  }).sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.createdAt || 0) - (a.createdAt || 0));
+
+  $('#tableCount').textContent = 'Showing ' + shown.length + ' of ' + recs.length;
+  let h = '<table><thead><tr><th>#</th><th>Date</th>' +
+    DIMENSIONS.map(d => '<th>' + d.label + '</th>').join('') +
+    '<th>Weight</th><th>Keywords</th><th>Actions</th></tr></thead><tbody>';
+  if (!shown.length) {
+    h += '<tr><td colspan="' + (DIMENSIONS.length + 5) + '" class="muted" style="text-align:center;padding:26px">No records yet - add one under "Entry" or import a file</td></tr>';
+  } else {
+    shown.forEach((r, i) => {
+      h += '<tr><td class="num">' + (i + 1) + '</td><td>' + Utils.esc(r.date) + '</td>' +
+        DIMENSIONS.map(d => '<td class="num">' + r[d.key] + '</td>').join('') +
+        '<td class="num">' + Number(r.weight).toFixed(1) + '</td>' +
+        '<td>' + ((r.keywords || []).length ? r.keywords.map(k => '<span class="kw-chip">' + Utils.esc(k) + '</span>').join('') : '<span class="muted">-</span>') + '</td>' +
+        '<td><button class="btn small" data-act="edit" data-id="' + Utils.esc(r.id) + '">Edit</button> ' +
+        '<button class="btn small danger" data-act="del" data-id="' + Utils.esc(r.id) + '">Delete</button></td></tr>';
+    });
+  }
+  h += '</tbody></table>';
+  $('#recordTable').innerHTML = h;
+}
+
+function extremeBlock(title, val, list, def){
+  let h = '<div class="extreme"><div class="extreme-head"><span>' + title + '</span><b>' + Utils.fmt(val) +
+    '</b><em>' + list.length + ' tied</em></div><div class="table-wrap"><table class="mini"><thead><tr><th>Date</th>' +
+    DIMENSIONS.map(d => '<th>' + d.label + (d.key === def.key ? ' *' : '') + '</th>').join('') +
+    '<th>Weight</th><th>Keywords</th></tr></thead><tbody>';
+  list.forEach(r => {
+    h += '<tr><td>' + Utils.esc(r.date) + '</td>' +
+      DIMENSIONS.map(d => '<td class="num">' + r[d.key] + '</td>').join('') +
+      '<td class="num">' + Number(r.weight).toFixed(1) + '</td>' +
+      '<td>' + ((r.keywords || []).length ? r.keywords.map(k => Utils.esc(k)).join(', ') : '<span class="muted">-</span>') + '</td></tr>';
+  });
+  if (!list.length) h += '<tr><td colspan="' + (DIMENSIONS.length + 3) + '" class="muted">-</td></tr>';
+  return h + '</tbody></table></div></div>';
+}
+function renderSummaryHtml(s){
+  if (!s.recordCount) return '<div class="empty">No records in this range. Add one under "Entry" or pick another period.</div>';
+  const kwMax = Math.max.apply(null, s.keywords.map(k => k.weightProduct).concat([0]));
+  let h = '<div class="summary-meta">' +
+    '<span>Range<b>' + Utils.esc(s.scope.label) + '</b></span>' +
+    '<span>Records<b>' + s.recordCount + '</b></span>' +
+    '<span>Date range<b>' + Utils.esc(s.dateRange) + '</b></span>' +
+    '<span>Total weight<b>' + Utils.fmt(s.totalWeight) + '</b></span></div>';
+  h += '<div class="dim-grid">';
+  s.dimensions.forEach(x => {
+    h += '<article class="dim-card" style="--accent:' + x.def.color + '"><h4><i></i>' + Utils.esc(x.def.label) + '</h4>' +
+      '<div class="kpis"><div class="kpi"><span>Weighted mean</span><b>' + Utils.fmt(x.weightedMean) + '</b></div>' +
+      '<div class="kpi"><span>Arithmetic mean</span><b>' + Utils.fmt(x.arithmeticMean) + '</b></div></div>' +
+      extremeBlock('Maximum', x.max, x.maxRecords, x.def) +
+      extremeBlock('Minimum', x.min, x.minRecords, x.def) + '</article>';
+  });
+  h += '</div>';
+  h += '<div class="kw-block"><h4>Keywords <small>sorted by weight product, descending (ties by keyword ascending)</small></h4>' +
+    '<div class="table-wrap"><table><thead><tr><th>#</th><th>Keyword</th><th>Frequency (total occurrences)</th><th>Records</th><th>Weight product</th><th>Relative share</th></tr></thead><tbody>';
+  s.keywords.forEach((k, i) => {
+    const pct = kwMax > 0 ? (k.weightProduct / kwMax * 100) : 0;
+    h += '<tr><td class="num">' + (i + 1) + '</td><td><span class="kw-chip">' + Utils.esc(k.keyword) + '</span></td>' +
+      '<td class="num">' + k.frequency + '</td><td class="num">' + k.recordCount + '</td>' +
+      '<td class="num"><b>' + Utils.fmt(k.weightProduct) + '</b></td>' +
+      '<td><div class="bar"><i style="width:' + pct.toFixed(1) + '%"></i></div></td></tr>';
+  });
+  if (!s.keywords.length) h += '<tr><td colspan="6" class="muted">No keywords</td></tr>';
+  return h + '</tbody></table></div></div>';
+}
+function renderPeriodIndex(groups, type){
+  const keys = Object.keys(groups).sort().reverse();
+  if (!keys.length) return '';
+  let h = '<div class="index-block"><h4>Available ' + type + ' <small>each period is summarized independently - click a row to switch the detail above</small></h4>' +
+    '<div class="table-wrap"><table class="mini"><thead><tr><th>Period</th><th>Records</th>' +
+    DIMENSIONS.map(d => '<th>' + d.label + ' weighted mean</th>').join('') + '</tr></thead><tbody>';
+  keys.forEach(k => {
+    const s = Stats.summarize(groups[k], { type, key:k, label:k });
+    h += '<tr><td><button class="link" data-jump="' + type + '" data-key="' + Utils.esc(k) + '">' + Utils.esc(k) + '</button></td>' +
+      '<td class="num">' + s.recordCount + '</td>' +
+      s.dimensions.map(x => '<td class="num">' + Utils.fmt(x.weightedMean) + '</td>').join('') + '</tr>';
+  });
+  return h + '</tbody></table></div></div>';
+}
+function renderMonth(){
+  const groups = Stats.groupByMonth(Store.list());
+  const keys = Object.keys(groups).sort();
+  const sel = $('#monthSelect'), prev = sel.value;
+  sel.innerHTML = keys.length
+    ? keys.slice().reverse().map(k => '<option value="' + k + '">' + k + '</option>').join('')
+    : '<option value="">(no data)</option>';
+  if (prev && keys.indexOf(prev) >= 0) sel.value = prev;
+  const k = sel.value;
+  $('#monthCount').textContent = keys.length ? keys.length + ' calendar months' : '';
+  $('#monthBody').innerHTML = k
+    ? renderSummaryHtml(Stats.summarize(groups[k], { type:'month', key:k, label:'Monthly summary ' + k }))
+    : '<div class="empty">No records at all, so no monthly summary can be produced.</div>';
+  $('#monthIndex').innerHTML = renderPeriodIndex(groups, 'months');
+}
+function renderYear(){
+  const groups = Stats.groupByYear(Store.list());
+  const keys = Object.keys(groups).sort();
+  const sel = $('#yearSelect'), prev = sel.value;
+  sel.innerHTML = keys.length
+    ? keys.slice().reverse().map(k => '<option value="' + k + '">' + k + '</option>').join('')
+    : '<option value="">(no data)</option>';
+  if (prev && keys.indexOf(prev) >= 0) sel.value = prev;
+  const k = sel.value;
+  $('#yearCount').textContent = keys.length ? keys.length + ' calendar years' : '';
+  $('#yearBody').innerHTML = k
+    ? renderSummaryHtml(Stats.summarize(groups[k], { type:'year', key:k, label:'Yearly summary ' + k }))
+    : '<div class="empty">No records at all, so no yearly summary can be produced.</div>';
+  $('#yearIndex').innerHTML = renderPeriodIndex(groups, 'years');
+}
+function renderExportPreview(){
+  const text = Codec.build($('#exportMode').value, Store.list());
+  $('#exportPreview').value = text;
+  $('#exportSize').textContent = text.length + ' characters';
+}
+function renderAll(){
+  renderTopStat(); renderData(); renderMonth(); renderYear(); renderExportPreview();
+}
+
+/* ==================================================================
+   7. Event binding
+   ================================================================== */
+function parseImport(){
+  const text = $('#importText').value;
+  if (!text.trim()) {
+    pendingImport = null;
+    showMsg($('#importResult'), 'error', ['Choose a .txt / .md file first, or paste the content into the box.']);
+    return;
+  }
+  pendingImport = Codec.parse(text);
+  const r = pendingImport;
+  let h = '<b>Parse result:</b> ' + r.records.length + ' valid, ' + r.errors.length + ' errors, out of ' + r.dataLineCount + ' record lines scanned.';
+  const lines = [h].concat(r.infos);
+  if (r.errors.length) lines.push('<b>Errors (first 30):</b>' + r.errors.slice(0, 30).map(Utils.esc).join('<br>'));
+  if (r.records.length) {
+    const head = r.records.slice(0, 5).map(x => Utils.esc(x.date + ' | ' +
+      DIMENSIONS.map(d => x[d.key]).join(' | ') + ' | ' + Number(x.weight).toFixed(1) + ' | ' + Utils.keywordText(x.keywords))).join('<br>');
+    lines.push('<b>Valid records (first 5):</b><br>' + head);
+  }
+  showMsg($('#importResult'), r.errors.length ? 'error' : 'ok', lines);
+}
+function applyImport(skipErrors){
+  const box = $('#importResult');
+  if (!pendingImport) { showMsg(box, 'error', ['Click "Parse and validate" first.']); return; }
+  if (pendingImport.errors.length && !skipErrors) {
+    showMsg(box, 'error', [pendingImport.errors.length + ' format errors found and nothing was imported. Fix them and parse again, or choose "Skip invalid rows".']);
+    return;
+  }
+  if (!pendingImport.records.length) { showMsg(box, 'error', ['There are no valid records to import.']); return; }
+  const mode = (document.querySelector('input[name="importMode"]:checked') || {}).value || 'append';
+  if (mode === 'replace' && !confirm('"Replace all existing data" wipes every current record. Continue?')) return;
+  const base = mode === 'replace' ? [] : Store.list();
+  if (!Store.save(base.concat(pendingImport.records))) return;
+  const n = pendingImport.records.length;
+  const skipped = pendingImport.errors.length;
+  pendingImport = null;
+  renderAll();
+  showMsg(box, 'ok', ['Import complete: ' + n + ' records added' + (skipped ? ', ' + skipped + ' invalid rows skipped' : '') +
+    ' (' + (mode === 'replace' ? 'replace mode' : 'append mode') + '). Statistics were recomputed locally from the records.']);
+}
+function sampleData(){
+  if (!confirm('Loading the sample data replaces every current record. Continue?')) return;
+  const src = [
+    ['2026-11-01',  60,  30,  20, 1.5,  'exercise,reading,exercise'],
+    ['2026-11-01', -20,  70,   0, 3.0,  'exercise,review'],
+    ['2026-11-15',  80, -10,  40, 0.5,  'reading'],
+    ['2026-11-16',  10,  50,  10, 1.0,  ''],
+    ['2026-12-03',  80,  90,  75, 2.0,  'project,exercise'],
+    ['2025-12-24', -50,  20, -30, 10.0, 'finals,finals,review']
+  ];
+  const recs = src.map(a => {
+    const o = { id:Utils.makeId(), createdAt:Date.now(), date:a[0], weight:a[4], keywords:Utils.normalizeKeywords(a[5]) };
+    DIMENSIONS.forEach((d, i) => { o[d.key] = a[1 + i]; });
+    return o;
+  });
+  Store.save(recs); renderAll();
+  showMsg($('#importResult'), 'ok', ['Loaded 6 sample records (shared dates, repeated keywords, across months and years). Open the monthly or yearly summary to see them aggregated.']);
+}
+
+function init(){
+  Settings.load();
+  buildEntryForm();
+  $('#setDecimals').value = CONFIG.RESULT_FULL_PRECISION ? 'full' : String(CONFIG.RESULT_DECIMALS);
+  $('#setTie').value = CONFIG.EXTREME_TIE;
+
+  document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => activateTab(b.dataset.tab)));
+  $('#entryForm').addEventListener('submit', e => { e.preventDefault(); saveFromForm(); });
+  $('#resetBtn').addEventListener('click', () => { resetForm(); $('#formMsg').className = 'msg'; });
+  $('#cancelEditBtn').addEventListener('click', () => { resetForm(); $('#formMsg').className = 'msg'; });
+
+  $('#recordTable').addEventListener('click', e => {
+    const b = e.target.closest('button[data-act]');
+    if (!b) return;
+    if (b.dataset.act === 'edit') editRecord(b.dataset.id);
+    else deleteRecord(b.dataset.id);
+  });
+  $('#filterInput').addEventListener('input', renderData);
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button[data-jump]');
+    if (!b) return;
+    const sel = b.dataset.jump === 'months' ? $('#monthSelect') : $('#yearSelect');
+    sel.value = b.dataset.key;
+    sel.dispatchEvent(new Event('change'));
+    window.scrollTo({ top:0, behavior:'smooth' });
+  });
+  $('#monthSelect').addEventListener('change', renderMonth);
+  $('#yearSelect').addEventListener('change', renderYear);
+
+  $('#clearBtn').addEventListener('click', () => {
+    const n = Store.list().length;
+    if (!n) { alert('There are no records.'); return; }
+    if (!confirm('This clears all ' + n + ' records. Continue?')) return;
+    if (!confirm('Confirm again: this cannot be undone. Export a backup first. Clear everything?')) return;
+    Store.save([]); resetForm(); renderAll();
+  });
+  $('#sampleBtn').addEventListener('click', sampleData);
+
+  $('#setDecimals').addEventListener('change', e => {
+    if (e.target.value === 'full') CONFIG.RESULT_FULL_PRECISION = true;
+    else { CONFIG.RESULT_FULL_PRECISION = false; CONFIG.RESULT_DECIMALS = Number(e.target.value); }
+    Settings.save(); renderAll();
+  });
+  $('#setTie').addEventListener('change', e => { CONFIG.EXTREME_TIE = e.target.value; Settings.save(); renderAll(); });
+
+  $('#exportMode').addEventListener('change', renderExportPreview);
+  $('#downloadBtn').addEventListener('click', () => {
+    const mode = $('#exportMode').value, ext = $('#exportExt').value;
+    let text = Codec.build(mode, Store.list());
+    if (ext === 'txt') text = '\uFEFF' + text;   // helps older Windows editors detect UTF-8
+    const blob = new Blob([text], { type: ext === 'md' ? 'text/markdown;charset=utf-8' : 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'daily-3d-scores_' + mode + '_' + Utils.todayISO() + '.' + ext;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  $('#importFile').addEventListener('change', e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const fr = new FileReader();
+    fr.onload = () => { $('#importText').value = String(fr.result); parseImport(); };
+    fr.onerror = () => showMsg($('#importResult'), 'error', ['Could not read the file. Paste the content instead.']);
+    fr.readAsText(f, 'UTF-8');
+    e.target.value = '';
+  });
+  $('#parseBtn').addEventListener('click', parseImport);
+  $('#importBtn').addEventListener('click', () => applyImport(false));
+  $('#importSkipBtn').addEventListener('click', () => applyImport(true));
+
+  renderAll();
+}
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>

@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time Tracking &amp; Improvement</title>
+<style>
+:root{
+  --bg:#f5f5f7; --surface:#ffffff; --surface-2:#fafafa; --surface-3:#f0f0f3;
+  --text:#1d1d1f; --text-2:#6e6e73; --text-3:#a1a1a6;
+  --border:#e8e8ed; --border-strong:#d2d2d7;
+  --accent:#0071e3; --accent-hover:#0077ed; --accent-soft:rgba(0,113,227,.09);
+  --track:#ececf0; --danger:#ff3b30; --ok:#34c759;
+  --radius:18px; --radius-sm:11px;
+  --shadow:0 1px 2px rgba(0,0,0,.03), 0 10px 30px rgba(0,0,0,.035);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0b0b0d; --surface:#1c1c1e; --surface-2:#242426; --surface-3:#2c2c2e;
+    --text:#f5f5f7; --text-2:#a1a1a6; --text-3:#6e6e73;
+    --border:#333336; --border-strong:#48484c;
+    --accent:#0a84ff; --accent-hover:#3b9bff; --accent-soft:rgba(10,132,255,.14);
+    --track:#38383c; --danger:#ff453a; --ok:#30d158;
+    --shadow:0 1px 2px rgba(0,0,0,.2), 0 10px 30px rgba(0,0,0,.18);
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",Arial,sans-serif;
+  font-size:14px; line-height:1.6; letter-spacing:-.01em;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1060px; margin:0 auto; padding:56px 24px 80px}
+.page-head{margin-bottom:34px}
+.eyebrow{font-size:11px; letter-spacing:.16em; font-weight:600; color:var(--text-3); margin:0 0 12px; text-transform:uppercase}
+h1{font-size:40px; line-height:1.15; font-weight:650; letter-spacing:-.035em; margin:0 0 10px}
+.sub{font-size:15px; color:var(--text-2); margin:0; max-width:640px}
+.stat-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:26px}
+.stat{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); padding:16px 18px; box-shadow:var(--shadow)}
+.stat-k{font-size:11px; color:var(--text-2); margin:0 0 6px; font-weight:500}
+.stat-v{font-size:26px; font-weight:620; letter-spacing:-.035em; line-height:1.2; font-variant-numeric:tabular-nums}
+.stat-v small{font-size:13px; font-weight:500; color:var(--text-2); margin-left:3px; letter-spacing:0}
+
+.panel{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); margin-bottom:14px; overflow:hidden}
+.panel>summary{
+  list-style:none; cursor:pointer; display:flex; align-items:center; gap:14px;
+  padding:19px 22px; user-select:none; transition:background .2s ease;
+}
+.panel>summary::-webkit-details-marker{display:none}
+.panel>summary:hover{background:var(--surface-2)}
+.panel-index{font-size:11px; font-weight:600; color:var(--accent); background:var(--accent-soft); border-radius:6px; padding:3px 7px; letter-spacing:.04em; flex:none}
+.panel-title{font-size:16px; font-weight:600; letter-spacing:-.02em; flex:none}
+.panel-desc{font-size:12px; color:var(--text-3); flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.chev{width:9px; height:9px; border-right:1.6px solid var(--text-3); border-bottom:1.6px solid var(--text-3); transform:rotate(45deg); transition:transform .25s ease; flex:none; margin-right:3px}
+.panel[open]>summary .chev{transform:rotate(-135deg)}
+.panel[open]>summary{border-bottom:1px solid var(--border)}
+.panel-body{padding:24px 22px 26px}
+
+h3.sec{font-size:13px; font-weight:600; margin:0 0 12px; letter-spacing:-.01em}
+.hint{font-size:12px; color:var(--text-2); line-height:1.7; margin:0 0 16px}
+.hint code{background:var(--surface-3); padding:1px 5px; border-radius:4px; font-size:11px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+
+.form-grid{display:grid; grid-template-columns:repeat(12,1fr); gap:14px}
+.field{min-width:0}
+.field label{display:block; font-size:11px; color:var(--text-2); font-weight:500; margin-bottom:6px}
+.field .req{color:var(--accent)}
+.c2{grid-column:span 2}.c3{grid-column:span 3}.c4{grid-column:span 4}.c5{grid-column:span 5}.c6{grid-column:span 6}.c12{grid-column:span 12}
+input[type=text],input[type=number],input[type=date],input[type=time],select,textarea{
+  width:100%; background:var(--surface-2); color:var(--text);
+  border:1px solid var(--border-strong); border-radius:9px; padding:9px 11px;
+  font-size:13px; font-family:inherit; outline:none; transition:border-color .18s,box-shadow .18s;
+}
+input:focus,select:focus,textarea:focus{border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft)}
+input::placeholder,textarea::placeholder{color:var(--text-3)}
+select{appearance:none; background-image:linear-gradient(45deg,transparent 50%,var(--text-3) 50%),linear-gradient(135deg,var(--text-3) 50%,transparent 50%); background-position:calc(100% - 15px) 51%,calc(100% - 10px) 51%; background-size:5px 5px,5px 5px; background-repeat:no-repeat; padding-right:30px}
+textarea{resize:vertical; min-height:96px; line-height:1.6; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px}
+.inline{display:flex; gap:8px; align-items:center}
+.inline input{flex:1}
+.inline select{width:96px; flex:none}
+.form-actions{grid-column:span 12; display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:2px}
+
+.btn{
+  appearance:none; border:1px solid transparent; border-radius:980px; cursor:pointer;
+  font-family:inherit; font-size:13px; font-weight:500; padding:9px 20px;
+  transition:background .18s ease,border-color .18s ease,transform .12s ease,color .18s;
+  white-space:nowrap;
+}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--accent); color:#fff}
+.btn-primary:hover{background:var(--accent-hover)}
+.btn-secondary{background:var(--surface); color:var(--text); border-color:var(--border-strong)}
+.btn-secondary:hover{background:var(--surface-3)}
+.btn-quiet{background:transparent; color:var(--text-2); padding:7px 12px; font-size:12px}
+.btn-quiet:hover{color:var(--accent); background:var(--accent-soft)}
+.btn-danger{background:transparent; color:var(--danger); border-color:var(--border-strong); padding:7px 14px; font-size:12px}
+.btn-danger:hover{background:rgba(255,59,48,.08)}
+.btn-mini{font-size:11px; padding:5px 11px; border-radius:980px}
+
+.dropzone{
+  border:1px dashed var(--border-strong); border-radius:var(--radius-sm); background:var(--surface-2);
+  padding:22px; text-align:center; transition:border-color .18s,background .18s; cursor:pointer;
+}
+.dropzone:hover,.dropzone.drag{border-color:var(--accent); background:var(--accent-soft)}
+.dropzone p{margin:0 0 4px; font-size:13px; font-weight:500}
+.dropzone span{font-size:11px; color:var(--text-3)}
+.dropzone input[type=file]{display:none}
+
+.rule-box{background:var(--surface-2); border:1px solid var(--border); border-radius:var(--radius-sm); padding:14px 16px; margin:16px 0}
+.rule-box h4{margin:0 0 8px; font-size:12px; font-weight:600}
+.rule-box ul{margin:0; padding-left:18px; font-size:12px; color:var(--text-2); line-height:1.9}
+.rule-box code{background:var(--surface-3); padding:1px 5px; border-radius:4px; font-size:11px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+
+.chart-grid{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+.chart-card{border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface-2); padding:18px}
+.chart-head{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px}
+.chart-title{font-size:13px; font-weight:600; margin:0}
+.chart-title em{font-style:normal; color:var(--accent); margin-right:6px; font-size:11px}
+.chart-card .chart-select{width:auto; min-width:140px; font-size:12px; padding:6px 28px 6px 9px}
+.chart-body{display:flex; align-items:center; gap:18px; margin-top:8px}
+.donut{width:186px; height:186px; flex:none}
+.donut .arc{transition:stroke-dasharray .4s ease,stroke-dashoffset .4s ease}
+.donut .ring-bg{fill:none; stroke:var(--track)}
+.donut .ct-k{fill:var(--text-3); font-size:9px; letter-spacing:.05em}
+.donut .ct-v{fill:var(--text); font-size:19px; font-weight:620; letter-spacing:-.03em}
+.donut .ct-s{fill:var(--text-3); font-size:9px}
+.legend{list-style:none; margin:0; padding:0; flex:1; min-width:0; max-height:186px; overflow-y:auto}
+.legend li{display:grid; grid-template-columns:9px minmax(0,1fr) 46px 38px; align-items:center; gap:8px; padding:5px 2px; font-size:11px; cursor:pointer; border-radius:6px}
+.legend li:hover{background:var(--surface-3)}
+.legend li.active{background:var(--accent-soft)}
+.lg-dot{width:8px; height:8px; border-radius:3px}
+.lg-name{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text)}
+.lg-bar{height:4px; background:var(--track); border-radius:4px; overflow:hidden}
+.lg-bar i{display:block; height:100%; border-radius:4px}
+.lg-pct{text-align:right; color:var(--text-2); font-variant-numeric:tabular-nums}
+.lg-val{display:none}
+.empty{padding:34px 12px; text-align:center; color:var(--text-3); font-size:12px; line-height:1.9}
+.empty strong{display:block; color:var(--text-2); font-size:13px; font-weight:500; margin-bottom:4px}
+
+.goal-bar{display:flex; flex-wrap:wrap; gap:14px; align-items:flex-end; padding:16px; background:var(--surface-2); border:1px solid var(--border); border-radius:var(--radius-sm); margin-bottom:18px}
+.goal-bar .field{flex:1; min-width:130px}
+.goal-bar .field.wide{flex:2; min-width:200px}
+.goal-bar .field label{margin-bottom:6px}
+.ev-list{display:grid; gap:12px}
+.ev-card{border:1px solid var(--border); border-radius:var(--radius-sm); padding:16px 18px; background:var(--surface)}
+.ev-top{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:4px}
+.ev-name{font-size:14px; font-weight:600; letter-spacing:-.02em}
+.tag{font-size:10px; color:var(--text-2); background:var(--surface-3); border-radius:5px; padding:2px 7px}
+.ev-spacer{flex:1}
+.ev-meta{font-size:11px; color:var(--text-3); margin-bottom:12px; font-variant-numeric:tabular-nums}
+.pb{position:relative; height:10px; background:var(--track); border-radius:6px; overflow:visible; margin:0 0 8px}
+.pb-fill{height:100%; border-radius:6px; transition:width .4s ease; min-width:0}
+.pb-mark{position:absolute; top:-4px; width:2px; height:18px; background:var(--text); opacity:.45; border-radius:2px}
+.pb-scale{display:flex; justify-content:space-between; font-size:10px; color:var(--text-3); margin-bottom:14px; font-variant-numeric:tabular-nums}
+.ev-fields{display:grid; grid-template-columns:88px 88px 1fr 128px; gap:10px; align-items:end}
+.ev-fields .field label{font-size:10px}
+.ev-fields input,.ev-fields select{font-size:12px; padding:7px 9px}
+
+.split{display:grid; grid-template-columns:1fr 1fr; gap:22px}
+.plan-list{display:grid; gap:10px; margin-top:18px}
+.plan-card{border:1px solid var(--border); border-radius:var(--radius-sm); padding:14px 16px; background:var(--surface-2)}
+.plan-top{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+.plan-title{font-size:13px; font-weight:600}
+.plan-meta{font-size:11px; color:var(--text-2); margin:6px 0 0; line-height:1.7}
+.plan-actions{display:flex; gap:6px; margin-top:10px; flex-wrap:wrap}
+
+.tbl-wrap{overflow-x:auto; border:1px solid var(--border); border-radius:var(--radius-sm)}
+table{width:100%; border-collapse:collapse; font-size:12px}
+th,td{text-align:left; padding:9px 12px; border-bottom:1px solid var(--border); white-space:nowrap}
+th{font-size:10px; font-weight:600; color:var(--text-2); background:var(--surface-2); letter-spacing:.02em}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:var(--surface-2)}
+td.num{text-align:right; font-variant-numeric:tabular-nums}
+td.wrap-cell{white-space:normal; min-width:180px}
+.row-tools{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; flex-wrap:wrap}
+.row-tools .field{width:180px}
+.pill{font-size:10px; border-radius:5px; padding:2px 7px; background:var(--accent-soft); color:var(--accent)}
+.pill.gray{background:var(--surface-3); color:var(--text-2)}
+.pill.ok{background:rgba(52,199,89,.14); color:var(--ok)}
+
+.toast{position:fixed; left:50%; bottom:30px; transform:translate(-50%,16px); background:var(--text); color:var(--bg); font-size:12px; padding:10px 20px; border-radius:980px; opacity:0; pointer-events:none; transition:opacity .22s,transform .22s; z-index:99; box-shadow:0 8px 30px rgba(0,0,0,.2)}
+.toast.show{opacity:1; transform:translate(-50%,0)}
+footer{margin-top:34px; font-size:11px; color:var(--text-3); line-height:1.9; text-align:center}
+@media(max-width:820px){
+  .wrap{padding:36px 16px 60px} h1{font-size:30px}
+  .stat-grid{grid-template-columns:repeat(2,1fr)}
+  .chart-grid,.split{grid-template-columns:1fr}
+  .c2,.c3,.c4,.c5,.c6{grid-column:span 12}
+  .panel-desc{display:none}
+  .chart-body{flex-direction:column; align-items:stretch}
+  .donut{margin:0 auto}
+  .ev-fields{grid-template-columns:1fr 1fr}
+  .ev-fields .field:nth-child(3){grid-column:span 2}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="page-head">
+    <p class="eyebrow">Time | Track | Improve</p>
+    <h1>Time Tracking &amp; Improvement</h1>
+    <p class="sub">Log the hours you put in, see where they go, and keep every one of them on a measurable track. All data stays in this browser; nothing is uploaded.</p>
+  </header>
+
+  <section class="stat-grid" id="statGrid"></section>
+
+  <!-- 01 Manual entry -->
+  <details class="panel" open id="panel-entry">
+    <summary><span class="panel-index">01</span><span class="panel-title">Manual entry</span><span class="panel-desc">Add one time record</span><span class="chev"></span></summary>
+    <div class="panel-body">
+      <form id="formRecord" class="form-grid" autocomplete="off">
+        <div class="field c3"><label>Date</label><input type="date" name="date" id="recDate" required></div>
+        <div class="field c4"><label>Event name <span class="req">*</span></label><input type="text" name="event" id="recEvent" list="eventList" placeholder="e.g. C revision" required><datalist id="eventList"></datalist></div>
+        <div class="field c3"><label>Event type <span class="req">*</span></label><input type="text" name="type" id="recType" list="typeList" placeholder="e.g. Study" required><datalist id="typeList"></datalist></div>
+        <div class="field c2"><label>Duration <span class="req">*</span></label><div class="inline"><input type="number" name="amount" id="recAmount" min="0.1" step="0.1" placeholder="1.5" required><select name="unit" id="recUnit"><option value="60">hours</option><option value="1">minutes</option></select></div></div>
+        <div class="field c12"><label>Note (optional)</label><input type="text" name="note" id="recNote" placeholder="What you did and how it went"></div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Add record</button>
+          <button type="button" class="btn btn-quiet" data-action="clear-form">Clear form</button>
+          <span class="hint" style="margin:0">Every chart and progress bar refreshes as soon as you submit</span>
+        </div>
+      </form>
+    </div>
+  </details>
+
+  <!-- 02 Document import -->
+  <details class="panel" id="panel-import">
+    <summary><span class="panel-index">02</span><span class="panel-title">Import a document</span><span class="panel-desc">Extract events, types and durations from txt / md</span><span class="chev"></span></summary>
+    <div class="panel-body">
+      <div class="dropzone" id="dropzone">
+        <p>Drop a .txt / .md file here, or click to choose</p>
+        <span>Several files can be merged | read locally, never uploaded</span>
+        <input type="file" id="fileInput" accept=".txt,.md,.markdown,text/plain,text/markdown" multiple>
+      </div>
+      <div style="margin:16px 0 6px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap">
+        <h3 class="sec" style="margin:0">Or paste the text</h3>
+        <div style="display:flex; gap:6px">
+          <button type="button" class="btn btn-quiet" data-action="import-sample">Insert sample text</button>
+          <button type="button" class="btn btn-quiet" data-action="parse-text">Parse text</button>
+        </div>
+      </div>
+      <textarea id="importText" placeholder="Paste md / txt content here, then click Parse text"></textarea>
+      <div class="rule-box">
+        <h4>Parsing rules (the forms recognised today)</h4>
+        <ul>
+          <li>Markdown table: <code>| Event | Type | Duration | Date | Note |</code>, with header names recognised in English or Chinese</li>
+          <li>List line: <code>- C revision | Study | 2h30m</code> or <code>- English listening 45min #language</code></li>
+          <li>Key-value line: <code>event: math modelling; type: Study; duration: 1.5h; note: practice</code></li>
+          <li>Duration forms: <code>2h</code> / <code>2.5 hours</code> / <code>90 min</code> / <code>1h30m</code> / <code>01:30</code> / a bare number (minutes)</li>
+          <li>The date comes from a <code>## 2026-11-20</code> heading, a leading <code>2026-11-20</code>, or the Date column; it defaults to today</li>
+          <li>The type comes from a column, a <code>type:</code> field, <code>[type]</code> or <code>#tag</code>; it defaults to "Uncategorized"</li>
+          <li>A <code>.md</code> report exported by this tool only re-imports the "5. Time records" section; the summary, progress and plan sections are skipped so nothing is double counted</li>
+        </ul>
+      </div>
+      <div id="importPreview"></div>
+    </div>
+  </details>
+
+  <!-- 03 Charts -->
+  <details class="panel" open id="panel-charts">
+    <summary><span class="panel-index">03</span><span class="panel-title">Where the time goes</span><span class="panel-desc">Events within a type | share of each type</span><span class="chev"></span></summary>
+    <div class="panel-body">
+      <p class="hint">Click any event type in the right-hand chart to switch the drill-down on the left. Each legend shows percentages under its own denominator.</p>
+      <div class="chart-grid">
+        <div class="chart-card">
+          <div class="chart-head">
+            <h3 class="chart-title"><em>1</em>Share of events within one type</h3>
+            <select class="chart-select" id="chartTypeSel" data-field="chart-type" aria-label="Choose an event type"></select>
+          </div>
+          <div id="chartByEvent"></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-head"><h3 class="chart-title"><em>2</em>Share of total time by type</h3></div>
+          <div id="chartByType"></div>
+        </div>
+      </div>
+    </div>
+  </details>
+
+  <!-- 04 Progress -->
+  <details class="panel" id="panel-progress">
+    <summary><span class="panel-index">04</span><span class="panel-title">Event progress</span><span class="panel-desc">Time invested against beginner / proficient goals</span><span class="chev"></span></summary>
+    <div class="panel-body">
+      <p class="hint">Progress = total time on the event divided by the proficient goal. The values below are the defaults for new events; each event can override them and carry its own note and status.</p>
+      <div class="goal-bar">
+        <div class="field"><label>Beginner goal (hours)</label><input type="number" min="0.1" step="0.5" data-field="goal-beginner" id="goalBeginner"></div>
+        <div class="field wide"><label>Beginner note</label><input type="text" data-field="goal-beginner-note" id="goalBeginnerNote" placeholder="e.g. can handle routine work alone"></div>
+        <div class="field"><label>Proficient goal (hours)</label><input type="number" min="0.1" step="1" data-field="goal-master" id="goalMaster"></div>
+        <div class="field wide"><label>Proficient note</label><input type="text" data-field="goal-master-note" id="goalMasterNote" placeholder="e.g. solves hard problems and can teach the method"></div>
+        <div class="field" style="flex:none"><button type="button" class="btn btn-secondary btn-mini" data-action="apply-goals-all">Apply to all events</button></div>
+      </div>
+      <div id="progressList"></div>
+    </div>
+  </details>
+
+  <!-- 05 Plans -->
+  <details class="panel" id="panel-plans">
+    <summary><span class="panel-index">05</span><span class="panel-title">Plans and records</span><span class="panel-desc">Set your own target dates and backfill quickly</span><span class="chev"></span></summary>
+    <div class="panel-body">
+      <div class="split">
+        <div>
+          <h3 class="sec">New plan</h3>
+          <form id="formPlan" class="form-grid" autocomplete="off">
+            <div class="field c12"><label>Plan / event name <span class="req">*</span></label><input type="text" name="title" id="planTitle" list="eventList" placeholder="Matching an existing event accumulates its actual time" required></div>
+            <div class="field c6"><label>Event type</label><input type="text" name="type" id="planType" list="typeList" placeholder="e.g. Study"></div>
+            <div class="field c6"><label>Status</label><select name="status" id="planStatus"><option>In progress</option><option>Not started</option><option>Done</option><option>On hold</option></select></div>
+            <div class="field c4"><label>Target date</label><input type="date" name="expectedDate" id="planDate"></div>
+            <div class="field c3"><label>Target time</label><input type="time" name="expectedTime" id="planTime"></div>
+            <div class="field c5"><label>Planned time</label><div class="inline"><input type="number" name="expectedAmount" id="planAmount" min="0.1" step="0.5" placeholder="10"><select name="expectedUnit" id="planUnit"><option value="60">hours</option><option value="1">minutes</option><option value="1440">days</option></select></div></div>
+            <div class="field c12"><label>Note (optional)</label><input type="text" name="note" id="planNote" placeholder="What this plan is meant to achieve"></div>
+            <div class="form-actions"><button type="submit" class="btn btn-primary">Create plan</button><span class="hint" style="margin:0">Date, time and planned duration are all up to you</span></div>
+          </form>
+        </div>
+        <div>
+          <h3 class="sec">Latest records</h3>
+          <div id="recentList"></div>
+          <p class="hint" style="margin-top:12px">Need to backfill? Add a record under "01 Manual entry", or click "Log time" on a plan card below to prefill it.</p>
+        </div>
+      </div>
+      <div class="plan-list" id="planList"></div>
+    </div>
+  </details>
+
+  <!-- 06 Data -->
+  <details class="panel" id="panel-data">
+    <summary><span class="panel-index">06</span><span class="panel-title">Data</span><span class="panel-desc">Records | export Markdown | clear</span><span class="chev"></span></summary>
+    <div class="panel-body">
+      <div class="row-tools">
+        <div class="field" style="width:200px"><label>Filter by type</label><select data-field="filter-type" id="filterType"></select></div>
+        <div class="field" style="width:200px"><label>Filter by event</label><select data-field="filter-event" id="filterEventSel"></select></div>
+        <div style="flex:1"></div>
+        <button type="button" class="btn btn-primary" data-action="export-md">Export as .md</button>
+        <button type="button" class="btn btn-secondary" data-action="load-demo">Load sample data</button>
+        <button type="button" class="btn btn-danger" data-action="clear-all">Clear all data</button>
+      </div>
+      <div id="recordTable"></div>
+      <p class="hint" style="margin-top:14px">The exported Markdown has six sections - goals, time by type, events within each type, event progress, time records and plans - so it works both as an archive and as a re-import source.</p>
+    </div>
+  </details>
+
+  <footer>Data lives in this browser's localStorage under <code>time-improve.v1</code>. Switching browser, moving this file or clearing site data loses it, so export a .md backup regularly.<br>v1.1 | no dependencies | runs offline</footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ===================== Pure functions (no DOM, easy to test on their own) =====================
+// ===== PURE_FUNCTIONS_START =====
+// The parser also accepts Chinese documents (exported by earlier versions). Those
+// keywords are written as unicode escapes so this file stays pure ASCII.
+function U(s){ return s.replace(/[^\x00-\x7F]/g, function(c){ return '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4).toUpperCase(); }); }
+function U_RE(src){ return new RegExp(U(src)); }
+function uid(){
+  return Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+}
+function todayStr(){
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function normDate(s){
+  const m = String(s).match(/(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  if(!m) return todayStr();
+  return m[1] + '-' + String(m[2]).padStart(2,'0') + '-' + String(m[3]).padStart(2,'0');
+}
+// Parse a single string into minutes; returns null when nothing is recognised
+function parseDuration(raw){
+  if(raw === null || raw === undefined) return null;
+  const s = String(raw).trim().toLowerCase();
+  if(!s) return null;
+  if(/^\d+(?:\.\d+)?$/.test(s)) return Math.round(parseFloat(s)); // a bare number counts as minutes
+  const colon = s.match(/(?:^|[^\d])(\d{1,3}):([0-5]?\d)(?![:\d])/);
+  if(colon) return parseInt(colon[1],10)*60 + parseInt(colon[2],10);
+  const re = new RegExp('(\\d+(?:\\.\\d+)?)\\s*(' + U('\u5C0F\u65F6|\u6642|minutes?|mins?|\u5206\u949F|\u5206|hours?|hrs?|h|m') + ')(?![a-z])', 'g');
+  let m, total = 0, found = false;
+  while((m = re.exec(s)) !== null){
+    const n = parseFloat(m[1]);
+    const u = m[2];
+    if(new RegExp('^(' + U('\u5C0F\u65F6|\u6642') + '|hours?|hrs?|h)$').test(u)) total += n*60;
+    else total += n;
+    found = true;
+  }
+  return found && total > 0 ? Math.round(total) : null;
+}
+// Duration tokens: used to strip time text out of an event name
+const TOKEN_RE = new RegExp('\\d+(?:\\.\\d+)?\\s*(?:' + U('\u5C0F\u65F6|\u6642|minutes?|mins?|\u5206\u949F|\u5206|hours?|hrs?|h|m') + ')(?![a-z])|\\d{1,3}:[0-5]?\\d(?![\\d:])', 'gi');
+function splitCells(line){
+  const cells = line.split('|').map(function(c){ return c.trim(); });
+  if(cells.length && cells[0] === '') cells.shift();
+  if(cells.length && cells[cells.length-1] === '') cells.pop();
+  return cells;
+}
+function detectHeader(cells){
+  return cells.map(function(c){
+    const t = c.trim().toLowerCase();
+    if(/^(date|day)$/.test(t) || U_RE('\u65E5\u671F|\u65F6\u95F4\u65E5\u671F').test(t)) return 'date';
+    if(/event|name|task|activity/i.test(t) || U_RE('\u4E8B\u4EF6|\u4E8B\u9879|\u540D\u79F0|\u9879\u76EE|\u6D3B\u52A8|\u5185\u5BB9').test(t)) return 'event';
+    if(/category|type|tag/i.test(t) || U_RE('\u7C7B\u578B|\u5206\u7C7B|\u7C7B\u522B|\u6807\u7B7E').test(t)) return 'type';
+    if(/duration|spent|hours|minutes|time/i.test(t) || U_RE('\u8017\u65F6|\u65F6\u957F|\u7528\u65F6|\u6301\u7EED\u65F6\u95F4').test(t)) return 'duration';
+    if(/note|remark|comment/i.test(t) || U_RE('\u5907\u6CE8|\u8BF4\u660E').test(t)) return 'note';
+    return null;
+  });
+}
+function fieldKey(k){
+  k = k.toLowerCase();
+  if(/^(event|name|task)$/.test(k) || U_RE('^(\u4E8B\u4EF6|\u4E8B\u9879|\u540D\u79F0|\u9879\u76EE|\u6D3B\u52A8)$').test(k)) return 'event';
+  if(/^(type|category|tag)$/.test(k) || U_RE('^(\u7C7B\u578B|\u5206\u7C7B|\u7C7B\u522B|\u6807\u7B7E)$').test(k)) return 'type';
+  if(/^(duration|spent)$/.test(k) || U_RE('^(\u8017\u65F6|\u65F6\u957F|\u7528\u65F6)$').test(k)) return 'duration';
+  if(/^(date|day)$/.test(k) || U_RE('^\u65E5\u671F$').test(k)) return 'date';
+  if(/^(note|remark)$/.test(k) || U_RE('^(\u5907\u6CE8|\u8BF4\u660E)$').test(k)) return 'note';
+  if(/^time$/.test(k) || U_RE('^\u65F6\u95F4$').test(k)) return 'auto';
+  return null;
+}
+// Parse one line. null means "not a data line" (blank / heading / table header / separator);
+// {__skip:true} means the line looked like data but could not be parsed
+function parseLine(rawLine, ctx){
+  let line = String(rawLine).trim();
+  if(!line) return null;
+  // Markdown date heading
+  const h = line.match(/^#{1,6}\s*((?:20\d{2})[-/.]\d{1,2}[-/.]\d{1,2})/);
+  if(h){ ctx.date = normDate(h[1]); return null; }
+  // table separator row
+  if(/^\|?[\s:\-|]+\|?$/.test(line) && line.indexOf('-') >= 0) return null;
+  // strip list markers and Markdown decoration
+  line = line.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '').replace(/^>\s*/, '').replace(/\*\*/g, '').replace(/`/g, '').trim();
+  if(!line) return null;
+
+  let date = null, event = null, type = null, minutes = null, note = null;
+
+  // date + time prefix, removed as a whole so that 13:32 is not read as a duration
+  const dt = line.match(/(20\d{2}[-/.]\d{1,2}[-/.]\d{1,2})\s+(?:[01]?\d|2[0-3]):[0-5]\d/);
+  if(dt){ date = normDate(dt[1]); line = line.replace(dt[0], '').trim(); }
+  // date-only prefix
+  const dOnly = line.match(/(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  if(dOnly && !date){ date = normDate(dOnly[0]); line = line.replace(dOnly[0], '').trim(); }
+
+  // ---- table row ----
+  if(line.indexOf('|') >= 0){
+    const cells = splitCells(line);
+    const map = detectHeader(cells);
+    if(map.filter(Boolean).length >= 2 && map.indexOf('event') >= 0 && (map.indexOf('duration') >= 0 || map.indexOf('type') >= 0)){
+      ctx.header = map; return null; // header row
+    }
+    const hdr = (ctx.header && ctx.header.length === cells.length) ? ctx.header : null;
+    if(hdr){
+      cells.forEach(function(c,i){
+        const k = hdr[i];
+        if(k === 'event') event = c;
+        else if(k === 'type') type = c;
+        else if(k === 'note') note = c;
+        else if(k === 'date') date = date || (normDate(c) !== todayStr() || /20\d{2}/.test(c) ? normDate(c) : date);
+        else if(k === 'duration'){
+          const v = parseDuration(c);
+          if(v !== null) minutes = v;
+          else if(/20\d{2}/.test(c)) date = date || normDate(c);
+        }
+      });
+    } else {
+      cells.forEach(function(c){
+        const v = parseDuration(c);
+        if(v !== null && minutes === null && !/20\d{2}/.test(c)) minutes = v;
+        else if(/20\d{2}[-/.]\d{1,2}/.test(c) && !date) date = normDate(c);
+        else if(!event) event = c;
+        else if(!type) type = c;
+        else if(!note) note = c;
+      });
+    }
+  } else {
+    // ---- free-form text line ----
+    // explicit key-value fields
+    const fieldRe = new RegExp('(' + U('\u4E8B\u4EF6|\u4E8B\u9879|\u540D\u79F0|\u9879\u76EE|\u6D3B\u52A8|\u7C7B\u578B|\u5206\u7C7B|\u7C7B\u522B|\u6807\u7B7E|\u8017\u65F6|\u65F6\u957F|\u7528\u65F6|\u65E5\u671F|\u5907\u6CE8|\u8BF4\u660E|\u65F6\u95F4') + '|event|type|category|tag|duration|spent|date|note|remark|time)\\s*[:' + U('\uFF1A') + ']\\s*([^|' + U('\uFF5C;') + ';,' + U('\uFF0C\u3001') + '\\n]+)', 'gi');
+    let fm;
+    while((fm = fieldRe.exec(line)) !== null){
+      let key = fieldKey(fm[1]);
+      const val = fm[2].trim();
+      if(key === 'auto'){
+        const v = parseDuration(val);
+        key = (v !== null && !/20\d{2}/.test(val)) ? 'duration' : 'date';
+      }
+      if(key === 'event') event = val;
+      else if(key === 'type') type = val;
+      else if(key === 'date') date = date || normDate(val);
+      else if(key === 'note') note = val;
+      else if(key === 'duration') minutes = parseDuration(val);
+    }
+    line = line.replace(fieldRe, ' ');
+    // [type] / #tag
+    if(!type){
+      const bracket = line.match(new RegExp('[' + U('[\u3010') + ']([^' + U(']\u3011') + ']{1,16})[' + U(']\u3011') + ']'));
+      if(bracket){ type = bracket[1].trim(); line = line.replace(bracket[0], ' '); }
+    }
+    if(!type){
+      const hash = line.match(/#([\w\u4e00-\u9fa5-]{1,16})(?=\s|$)/);
+      if(hash){ type = hash[1].trim(); line = line.replace(hash[0], ' '); }
+    }
+    // whatever duration token is left
+    const tokens = line.match(TOKEN_RE);
+    if(minutes === null && tokens) minutes = parseDuration(tokens.join(' '));
+    line = line.replace(TOKEN_RE, ' ');
+    // strip separators to leave the event name
+    line = line.replace(new RegExp('[|' + U('\uFF5C;') + ';,' + U('\uFF0C\u3001') + ']+', 'g'), ' ').replace(/\s{2,}/g, ' ').trim();
+    line = line.replace(new RegExp('^[' + U('-:\uFF1A') + '\\-\\u2013\\u2014\\s]+|[' + U(':\uFF1A') + '\\-\\u2013\\u2014\\s]+$', 'g'), '').trim();
+    if(!event) event = line;
+  }
+
+  event = (event || '').trim();
+  type = (type || '').trim() || 'Uncategorized';
+  note = (note || '').trim();
+  if(minutes === null || !event || minutes <= 0) return { __skip: true };
+  return {
+    id: uid(), date: date || ctx.date || todayStr(),
+    event: event, type: type, minutes: minutes, note: note, source: 'import'
+  };
+}
+// Parse a block of lines; ctx carries state across lines (date heading, header map),
+// and offset restores the original line number
+function parseLines(lines, ctx, offset){
+  const base = offset || 0;
+  const rows = [], skipped = [];
+  lines.forEach(function(ln, i){
+    const r = parseLine(ln, ctx);
+    if(r === null) return;
+    if(r.__skip){ if(ln.trim()) skipped.push({ line: base + i + 1, text: ln.trim() }); return; }
+    rows.push(r);
+  });
+  return { rows: rows, skipped: skipped };
+}
+function parseDocument(text){
+  const raw = String(text).replace(/\r/g, '');
+  const lines = raw.split('\n');
+  // Our own export: parse only the "5. Time records" section so summary tables,
+  // section headings and threshold notes are never mistaken for events
+  const isOwnExport = /<!--\s*time-improve-export:v1\s*-->/.test(raw)
+    || (/^#\s*Time Tracking (&|and) Improvement\s*$/m.test(raw) && /^##\s*5[.\u3001]\s*Time records\s*$/m.test(raw));
+  if(isOwnExport){
+    const start = lines.findIndex(function(l){ return /^##\s*5[.\u3001]\s*Time records\s*$/.test(l.trim()); });
+    if(start < 0) return { rows: [], skipped: [] };
+    let end = lines.length;
+    for(let i = start + 1; i < lines.length; i++){
+      if(/^##\s/.test(lines[i].trim())){ end = i; break; }
+    }
+    return parseLines(lines.slice(start + 1, end), { date: null, header: null }, start + 1);
+  }
+  return parseLines(lines, { date: null, header: null }, 0);
+}
+// Aggregate: by type, by event, and events inside each type
+function aggregate(records){
+  const byType = new Map(), byEvent = new Map();
+  let total = 0;
+  records.forEach(function(r){
+    const m = Number(r.minutes) || 0;
+    total += m;
+    const t = byType.get(r.type) || { label: r.type, value: 0, count: 0, events: new Map() };
+    t.value += m; t.count += 1;
+    t.events.set(r.event, (t.events.get(r.event) || 0) + m);
+    byType.set(r.type, t);
+    const e = byEvent.get(r.event) || { label: r.event, value: 0, count: 0, type: r.type };
+    e.value += m; e.count += 1;
+    byEvent.set(r.event, e);
+  });
+  const types = Array.from(byType.values()).map(function(t){
+    t.events = Array.from(t.events.entries()).map(function(p){ return { label: p[0], value: p[1] }; }).sort(function(a,b){ return b.value-a.value; });
+    return t;
+  }).sort(function(a,b){ return b.value-a.value; });
+  const events = Array.from(byEvent.values()).sort(function(a,b){ return b.value-a.value; });
+  return { total: total, types: types, events: events };
+}
+function fmtMin(min){
+  const v = Math.max(0, Number(min) || 0);
+  if(v < 60) return v + ' min';
+  const h = v/60;
+  return (Math.abs(h - Math.round(h)) < 0.05 ? String(Math.round(h)) : h.toFixed(1)) + ' h';
+}
+function fmtHours(min){
+  const h = (Number(min) || 0)/60;
+  return (Math.abs(h - Math.round(h)) < 0.05 ? String(Math.round(h)) : h.toFixed(1)) + ' h';
+}
+function pct(part, whole){ return whole > 0 ? (part/whole*100) : 0; }
+function esc(s){
+  return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function(c){
+    return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c];
+  });
+}
+function mdCell(s){ return String(s === null || s === undefined ? '' : s).replace(/\|/g, '\\|').replace(/\n/g, ' '); }
+// ===== PURE_FUNCTIONS_END =====
+
+// ===================== State and persistence =====================
+const STORE_KEY = 'time-improve.v1';
+const PALETTE = ['#0071e3','#34c759','#ff9f0a','#af52de','#30b0c7','#ff375f','#ffcc00','#5e5ce6','#00c7be','#a2845e','#ff6482','#64d2ff'];
+const DEFAULT_GOALS = {
+  beginner: 20, master: 100,
+  beginnerNote: 'Beginner: can handle routine work alone',
+  masterNote: 'Proficient: solves hard problems and can teach the method'
+};
+function blankState(){
+  return { records: [], plans: [], eventMeta: {}, goals: Object.assign({}, DEFAULT_GOALS), ui: { chartType: '', filterType: '', filterEvent: '' } };
+}
+function load(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(!raw) return null;
+    const s = JSON.parse(raw);
+    const b = blankState();
+    return {
+      records: Array.isArray(s.records) ? s.records : [],
+      plans: Array.isArray(s.plans) ? s.plans : [],
+      eventMeta: s.eventMeta && typeof s.eventMeta === 'object' ? s.eventMeta : {},
+      goals: Object.assign({}, b.goals, s.goals || {}),
+      ui: Object.assign({}, b.ui, s.ui || {})
+    };
+  }catch(e){ return null; }
+}
+let state = load() || blankState();
+let previewRows = [];
+function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){ toast('Save failed: local storage is unavailable'); } }
+
+// ===================== Shared UI =====================
+let toastTimer = null;
+function toast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2300);
+}
+function colorAt(i){ return PALETTE[i % PALETTE.length]; }
+function openPanel(id){
+  const el = document.getElementById(id);
+  if(el) el.open = true;
+}
+function metaOf(name){
+  if(!state.eventMeta[name]){
+    state.eventMeta[name] = {
+      beginner: state.goals.beginner, master: state.goals.master,
+      note: '', achieved: 'Not achieved', type: ''
+    };
+  }
+  return state.eventMeta[name];
+}
+function ensureMeta(){
+  state.records.forEach(function(r){ if(!state.eventMeta[r.event]) metaOf(r.event); });
+}
+function eventNames(){ return Array.from(new Set(state.records.map(function(r){ return r.event; }))).sort(); }
+function typeNames(){ return Array.from(new Set(state.records.map(function(r){ return r.type; }))).sort(); }
+
+// ===================== Render: overview =====================
+function renderStats(){
+  const a = aggregate(state.records);
+  const achieved = Object.keys(state.eventMeta).filter(function(k){ return state.eventMeta[k].achieved === 'Achieved'; }).length;
+  const items = [
+    ['Total time', fmtHours(a.total), ''],
+    ['Records', String(state.records.length), ''],
+    ['Event types', String(a.types.length), ''],
+    ['Achieved', String(achieved), '']
+  ];
+  document.getElementById('statGrid').innerHTML = items.map(function(it){
+    return '<div class="stat"><p class="stat-k">' + it[0] + '</p><div class="stat-v">' + esc(it[1]) + '<small>' + it[2] + '</small></div></div>';
+  }).join('');
+}
+
+// ===================== Render: donut charts =====================
+function donutSVG(slices, total, centerLabel){
+  const R = 74, C = 2*Math.PI*R, SW = 23;
+  let head = '<svg class="donut" viewBox="0 0 200 200" role="img" aria-label="Share of time chart">';
+  head += '<circle class="ring-bg" cx="100" cy="100" r="' + R + '" stroke-width="' + SW + '"/>';
+  if(total <= 0 || !slices.length){
+    return head + '<text class="ct-k" x="100" y="96" text-anchor="middle">No data yet</text><text class="ct-s" x="100" y="116" text-anchor="middle">Fills in as you add records</text></svg>';
+  }
+  let acc = 0;
+  slices.forEach(function(s, i){
+    const len = s.value / total * C;
+    const gap = slices.length > 1 ? Math.min(2.5, len * 0.14) : 0;
+    const draw = Math.max(0, len - gap);
+    head += '<circle class="arc" cx="100" cy="100" r="' + R + '" fill="none" stroke="' + s.color + '" stroke-width="' + SW + '"'
+      + ' stroke-dasharray="' + draw + ' ' + (C - draw) + '" stroke-dashoffset="' + (-acc) + '"'
+      + ' transform="rotate(-90 100 100)"><title>' + esc(s.label) + ' | ' + fmtMin(s.value) + ' | ' + pct(s.value,total).toFixed(1) + '%</title></circle>';
+    acc += len;
+  });
+  head += '<text class="ct-k" x="100" y="88" text-anchor="middle">' + esc(centerLabel) + '</text>';
+  head += '<text class="ct-v" x="100" y="110" text-anchor="middle">' + esc(fmtHours(total)) + '</text>';
+  head += '<text class="ct-s" x="100" y="126" text-anchor="middle">' + slices.length + ' items | 100%</text>';
+  return head + '</svg>';
+}
+function legendHTML(slices, total, action, activeLabel){
+  return '<ul class="legend">' + slices.map(function(s){
+    return '<li data-action="' + action + '" data-name="' + esc(s.label) + '" class="' + (activeLabel === s.label ? 'active' : '') + '">'
+      + '<span class="lg-dot" style="background:' + s.color + '"></span>'
+      + '<span class="lg-name" title="' + esc(s.label) + '">' + esc(s.label) + '</span>'
+      + '<span class="lg-bar"><i style="width:' + pct(s.value,total).toFixed(1) + '%;background:' + s.color + '"></i></span>'
+      + '<span class="lg-pct">' + pct(s.value,total).toFixed(1) + '%</span>'
+      + '<span class="lg-val">' + fmtMin(s.value) + '</span></li>';
+  }).join('') + '</ul>';
+}
+function chartBody(slices, total, centerLabel, action, activeLabel, emptyText){
+  if(!slices.length){
+    return '<div class="empty"><strong>' + emptyText + '</strong>Add a record under "01 Manual entry", or load sample data under "06 Data".</div>';
+  }
+  return '<div class="chart-body">' + donutSVG(slices, total, centerLabel) + legendHTML(slices, total, action, activeLabel) + '</div>';
+}
+function renderCharts(){
+  const a = aggregate(state.records);
+  // type selector
+  const sel = document.getElementById('chartTypeSel');
+  if(a.types.length){
+    let chosen = state.ui.chartType;
+    if(!a.types.some(function(t){ return t.label === chosen; })) chosen = a.types[0].label;
+    state.ui.chartType = chosen;
+    sel.innerHTML = a.types.map(function(t){ return '<option value="' + esc(t.label) + '">' + esc(t.label) + '</option>'; }).join('');
+    sel.value = chosen;
+    sel.disabled = false;
+  } else {
+    sel.innerHTML = '<option value="">No types</option>'; sel.disabled = true; state.ui.chartType = '';
+  }
+  // 1. events inside the selected type
+  const typeObj = a.types.find(function(t){ return t.label === state.ui.chartType; });
+  const evSlices = (typeObj ? typeObj.events : []).map(function(e, i){ return { label: e.label, value: e.value, color: colorAt(i) }; });
+  document.getElementById('chartByEvent').innerHTML = chartBody(
+    evSlices, typeObj ? typeObj.value : 0, 'type total', 'pick-event',
+    '', 'No events in this type'
+  );
+  // 2. total time per type
+  const typeSlices = a.types.map(function(t, i){ return { label: t.label, value: t.value, color: colorAt(i) }; });
+  document.getElementById('chartByType').innerHTML = chartBody(
+    typeSlices, a.total, 'Total invested', 'pick-type',
+    state.ui.chartType, 'No time records yet'
+  );
+}
+
+// ===================== Render: progress =====================
+function renderProgress(){
+  ensureMeta();
+  document.getElementById('goalBeginner').value = state.goals.beginner;
+  document.getElementById('goalMaster').value = state.goals.master;
+  document.getElementById('goalBeginnerNote').value = state.goals.beginnerNote || '';
+  document.getElementById('goalMasterNote').value = state.goals.masterNote || '';
+  const a = aggregate(state.records);
+  const box = document.getElementById('progressList');
+  if(!a.events.length){
+    box.innerHTML = '<div class="empty"><strong>No progress yet</strong>Once records exist, every event gets a bar measured against its beginner and proficient goals.</div>';
+    return;
+  }
+  box.innerHTML = '<div class="ev-list">' + a.events.map(function(e){
+    const m = metaOf(e.label);
+    const bH = Number(m.beginner) || state.goals.beginner;
+    const mH = Number(m.master) || state.goals.master;
+    const masterMin = Math.max(1, mH * 60);
+    const ratio = e.value / masterMin;
+    const fill = Math.min(100, ratio * 100);
+    const markPct = Math.min(100, (bH * 60) / masterMin * 100);
+    const achieved = m.achieved || 'Not achieved';
+    const barColor = achieved === 'Achieved' ? 'var(--ok)' : 'var(--accent)';
+    const typeHint = e.type || m.type || 'Uncategorized';
+    return '<div class="ev-card">'
+      + '<div class="ev-top"><span class="ev-name">' + esc(e.label) + '</span><span class="tag">' + esc(typeHint) + '</span>'
+      + '<span class="ev-spacer"></span><span class="pill ' + (achieved === 'Achieved' ? 'ok' : 'gray') + '">' + esc(achieved) + '</span></div>'
+      + '<div class="ev-meta">Total ' + fmtHours(e.value) + ' | ' + e.count + ' records | proficient progress ' + (ratio*100).toFixed(1) + '%'
+      + (ratio > 1 ? ' | past the proficient goal by ' + fmtHours(e.value - masterMin) : '') + '</div>'
+      + '<div class="pb"><div class="pb-fill" style="width:' + fill.toFixed(2) + '%;background:' + barColor + '"></div>'
+      + '<div class="pb-mark" style="left:' + markPct.toFixed(2) + '%" title="Beginner ' + bH + ' h"></div></div>'
+      + '<div class="pb-scale"><span>0 h</span><span>Beginner ' + bH + ' h (marker)</span><span>Proficient ' + mH + ' h</span></div>'
+      + '<div class="ev-fields">'
+      + '<div class="field"><label>Beginner h</label><input type="number" min="0.1" step="0.5" value="' + bH + '" data-field="ev-beginner" data-event="' + esc(e.label) + '"></div>'
+      + '<div class="field"><label>Proficient h</label><input type="number" min="0.1" step="1" value="' + mH + '" data-field="ev-master" data-event="' + esc(e.label) + '"></div>'
+      + '<div class="field"><label>Note</label><input type="text" value="' + esc(m.note || '') + '" placeholder="Where this event stands" data-field="ev-note" data-event="' + esc(e.label) + '"></div>'
+      + '<div class="field"><label>Status</label><select data-field="ev-achieved" data-event="' + esc(e.label) + '">'
+      + ['Not achieved','In progress','Achieved'].map(function(o){ return '<option' + (o === achieved ? ' selected' : '') + '>' + o + '</option>'; }).join('')
+      + '</select></div></div></div>';
+  }).join('') + '</div>';
+}
+
+// ===================== Render: plans and latest records =====================
+function renderPlans(){
+  const box = document.getElementById('planList');
+  if(!state.plans.length){
+    box.innerHTML = '<div class="empty"><strong>No plans yet</strong>Create one above and set your own target date, time and duration.</div>';
+  } else {
+    const a = aggregate(state.records);
+    box.innerHTML = state.plans.map(function(p){
+      const actual = state.records.filter(function(r){ return r.event === p.title; }).reduce(function(s,r){ return s + (Number(r.minutes)||0); },0);
+      const expected = Number(p.expectedMinutes) || 0;
+      const ratio = expected > 0 ? Math.min(100, actual/expected*100) : 0;
+      const st = p.status || 'In progress';
+      return '<div class="plan-card">'
+        + '<div class="plan-top"><span class="plan-title">' + esc(p.title) + '</span>'
+        + (p.type ? '<span class="tag">' + esc(p.type) + '</span>' : '')
+        + '<span class="pill ' + (st === 'Done' ? 'ok' : 'gray') + '">' + esc(st) + '</span><span class="ev-spacer"></span>'
+        + '<span style="font-size:11px;color:var(--text-2)">Target ' + esc(p.expectedDate || 'not set') + (p.expectedTime ? ' ' + esc(p.expectedTime) : '') + '</span></div>'
+        + '<p class="plan-meta">Planned ' + fmtHours(expected) + ' | actual ' + fmtHours(actual)
+        + (expected > 0 ? ' (' + (actual/expected*100).toFixed(1) + '%)' : '') + (p.note ? ' | ' + esc(p.note) : '') + '</p>'
+        + (expected > 0 ? '<div class="pb" style="margin-top:8px"><div class="pb-fill" style="width:' + ratio.toFixed(2) + '%;background:var(--accent)"></div></div>' : '')
+        + '<div class="plan-actions">'
+        + '<button type="button" class="btn btn-secondary btn-mini" data-action="prefill-record" data-title="' + esc(p.title) + '" data-type="' + esc(p.type || '') + '">Log time</button>'
+        + '<select data-field="plan-status" data-id="' + esc(p.id) + '" style="width:auto;font-size:11px;padding:5px 26px 5px 9px">'
+        + ['Not started','In progress','Done','On hold'].map(function(o){ return '<option' + (o === st ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select>'
+        + '<button type="button" class="btn btn-danger btn-mini" data-action="del-plan" data-id="' + esc(p.id) + '">Delete plan</button>'
+        + '</div></div>';
+    }).join('');
+  }
+  const recent = state.records.slice().sort(function(x,y){ return (y.date||'').localeCompare(x.date||''); }).slice(0,7);
+  document.getElementById('recentList').innerHTML = recent.length
+    ? '<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Event</th><th style="text-align:right">Duration</th></tr></thead><tbody>'
+      + recent.map(function(r){ return '<tr><td>' + esc(r.date) + '</td><td>' + esc(r.event) + '</td><td class="num">' + fmtMin(r.minutes) + '</td></tr>'; }).join('')
+      + '</tbody></table></div>'
+    : '<div class="empty">No records yet.</div>';
+}
+
+// ===================== Render: record table / filters / datalists =====================
+function renderTable(){
+  const types = typeNames(), names = eventNames();
+  const sel = document.getElementById('filterType');
+  let cur = state.ui.filterType;
+  if(cur && types.indexOf(cur) < 0) cur = '';
+  state.ui.filterType = cur;
+  sel.innerHTML = '<option value="">All types</option>' + types.map(function(t){ return '<option value="' + esc(t) + '">' + esc(t) + '</option>'; }).join('');
+  sel.value = cur;
+  const evSel = document.getElementById('filterEventSel');
+  let curEv = state.ui.filterEvent;
+  if(curEv && names.indexOf(curEv) < 0) curEv = '';
+  state.ui.filterEvent = curEv;
+  evSel.innerHTML = '<option value="">All events</option>' + names.map(function(n){ return '<option value="' + esc(n) + '">' + esc(n) + '</option>'; }).join('');
+  evSel.value = curEv;
+  const rows = state.records.filter(function(r){
+    return (!cur || r.type === cur) && (!curEv || r.event === curEv);
+  })
+    .slice().sort(function(x,y){ return (y.date||'').localeCompare(x.date||''); });
+  document.getElementById('recordTable').innerHTML = rows.length
+    ? '<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Event</th><th>Type</th><th style="text-align:right">Duration</th><th>Note</th><th></th></tr></thead><tbody>'
+      + rows.map(function(r){
+        return '<tr><td>' + esc(r.date) + '</td><td>' + esc(r.event) + '</td><td><span class="pill gray">' + esc(r.type) + '</span></td>'
+          + '<td class="num">' + fmtMin(r.minutes) + '</td><td class="wrap-cell">' + esc(r.note || '-') + '</td>'
+          + '<td><button type="button" class="btn btn-quiet" style="padding:3px 9px" data-action="del-record" data-id="' + esc(r.id) + '">Delete</button></td></tr>';
+      }).join('') + '</tbody></table></div><p class="hint" style="margin-top:10px">' + rows.length + ' records</p>'
+    : '<div class="empty"><strong>Nothing to show</strong>Try another filter, or add a time record first.</div>';
+  document.getElementById('eventList').innerHTML = eventNames().map(function(n){ return '<option value="' + esc(n) + '"></option>'; }).join('');
+  document.getElementById('typeList').innerHTML = types.map(function(n){ return '<option value="' + esc(n) + '"></option>'; }).join('');
+}
+function renderAll(){
+  renderStats(); renderCharts(); renderProgress(); renderPlans(); renderTable();
+}
+
+// ===================== Import preview =====================
+function renderPreview(result){
+  const box = document.getElementById('importPreview');
+  if(!result){ box.innerHTML = ''; return; }
+  const r = result;
+  if(!r.rows.length){
+    box.innerHTML = '<div class="empty"><strong>No usable record was parsed</strong>Check that each line carries a duration (such as 2h / 90 min / 01:30), or try "Insert sample text" above.</div>';
+    return;
+  }
+  box.innerHTML = '<h3 class="sec" style="margin-top:18px">Preview | ' + r.rows.length + ' recognised'
+    + (r.skipped.length ? ', ' + r.skipped.length + ' skipped' : '') + '</h3>'
+    + '<div class="tbl-wrap"><table><thead><tr><th style="width:34px"></th><th>Date</th><th>Event</th><th>Type</th><th style="text-align:right">Duration</th><th>Note</th></tr></thead><tbody>'
+    + r.rows.map(function(row, i){
+      return '<tr><td><input type="checkbox" data-field="preview-check" data-i="' + i + '" ' + (row._on !== false ? 'checked' : '') + ' style="width:auto"></td>'
+        + '<td>' + esc(row.date) + '</td><td>' + esc(row.event) + '</td><td>' + esc(row.type) + '</td>'
+        + '<td class="num">' + fmtMin(row.minutes) + '</td><td class="wrap-cell">' + esc(row.note || '-') + '</td></tr>';
+    }).join('') + '</tbody></table></div>'
+    + (r.skipped.length ? '<p class="hint" style="margin-top:8px">Skipped lines: ' + r.skipped.slice(0,6).map(function(s){ return 'line ' + s.line; }).join(', ') + (r.skipped.length > 6 ? ' and more' : '') + ' (no event name or duration recognised)</p>' : '')
+    + '<div style="display:flex;gap:10px;margin-top:14px;align-items:center;flex-wrap:wrap">'
+    + '<button type="button" class="btn btn-primary" data-action="import-confirm">Import the checked rows</button>'
+    + '<button type="button" class="btn btn-quiet" data-action="import-cancel">Cancel</button>'
+    + '<span class="hint" style="margin:0">Untick a row to leave it out</span></div>';
+}
+function doParse(text){
+  if(!text || !text.trim()){ toast('There is no text to parse'); return; }
+  const res = parseDocument(text);
+  previewRows = res.rows.map(function(r){ r._on = true; return r; });
+  res.rows = previewRows;
+  renderPreview(res);
+  if(res.rows.length) toast('Parsed ' + res.rows.length + ' records - review them, then import');
+}
+
+// ===================== Markdown export =====================
+function buildMarkdown(){
+  const a = aggregate(state.records);
+  const now = new Date();
+  const stamp = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0')
+    + ' ' + String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+  const L = [];
+  L.push('# Time Tracking & Improvement');
+  L.push('');
+  L.push('<!-- time-improve-export:v1 -->');
+  L.push('');
+  L.push('> Exported at ' + stamp + ' | ' + state.records.length + ' records | total ' + fmtHours(a.total));
+  L.push('');
+  L.push('## 1. Goals');
+  L.push('');
+  L.push('- Beginner threshold: ' + state.goals.beginner + ' hours - ' + (state.goals.beginnerNote || '-'));
+  L.push('- Proficient threshold: ' + state.goals.master + ' hours - ' + (state.goals.masterNote || '-'));
+  L.push('');
+  L.push('## 2. Time by event type');
+  L.push('');
+  L.push('| Event type | Total time | Share | Records |');
+  L.push('| --- | --- | --- | --- |');
+  if(a.types.length) a.types.forEach(function(t){
+    L.push('| ' + mdCell(t.label) + ' | ' + fmtHours(t.value) + ' | ' + pct(t.value,a.total).toFixed(1) + '% | ' + t.count + ' |');
+  }); else L.push('| - | - | - | - |');
+  L.push('');
+  L.push('## 3. Events within each type');
+  L.push('');
+  if(a.types.length) a.types.forEach(function(t){
+    L.push('### ' + mdCell(t.label) + ' (' + fmtHours(t.value) + ')');
+    L.push('');
+    L.push('| Event | Total time | Share of type |');
+    L.push('| --- | --- | --- |');
+    t.events.forEach(function(e){ L.push('| ' + mdCell(e.label) + ' | ' + fmtHours(e.value) + ' | ' + pct(e.value,t.value).toFixed(1) + '% |'); });
+    L.push('');
+  }); else L.push('No data yet.');
+  L.push('');
+  L.push('## 4. Event progress (beginner / proficient)');
+  L.push('');
+  L.push('| Event | Type | Total time | Beginner goal | Proficient goal | Progress | Status | Note |');
+  L.push('| --- | --- | --- | --- | --- | --- | --- | --- |');
+  if(a.events.length) a.events.forEach(function(e){
+    const m = metaOf(e.label);
+    const bH = Number(m.beginner) || state.goals.beginner;
+    const mH = Number(m.master) || state.goals.master;
+    L.push('| ' + mdCell(e.label) + ' | ' + mdCell(e.type) + ' | ' + fmtHours(e.value) + ' | ' + bH + ' h | ' + mH + ' h | '
+      + (e.value/(mH*60)*100).toFixed(1) + '% | ' + mdCell(m.achieved || 'Not achieved') + ' | ' + mdCell(m.note || '-') + ' |');
+  }); else L.push('| - | - | - | - | - | - | - | - |');
+  L.push('');
+  L.push('## 5. Time records');
+  L.push('');
+  L.push('| Date | Event | Type | Duration | Note |');
+  L.push('| --- | --- | --- | --- | --- |');
+  const sorted = state.records.slice().sort(function(x,y){ return (x.date||'').localeCompare(y.date||''); });
+  if(sorted.length) sorted.forEach(function(r){
+    L.push('| ' + mdCell(r.date) + ' | ' + mdCell(r.event) + ' | ' + mdCell(r.type) + ' | ' + fmtMin(r.minutes) + ' | ' + mdCell(r.note || '-') + ' |');
+  }); else L.push('| - | - | - | - | - |');
+  L.push('');
+  L.push('## 6. Plans');
+  L.push('');
+  L.push('| Plan | Type | Target date | Target time | Planned | Actual | Status | Note |');
+  L.push('| --- | --- | --- | --- | --- | --- | --- | --- |');
+  if(state.plans.length) state.plans.forEach(function(p){
+    const actual = state.records.filter(function(r){ return r.event === p.title; }).reduce(function(s,r){ return s + (Number(r.minutes)||0); },0);
+    L.push('| ' + mdCell(p.title) + ' | ' + mdCell(p.type || '-') + ' | ' + mdCell(p.expectedDate || '-') + ' | ' + mdCell(p.expectedTime || '-')
+      + ' | ' + fmtHours(p.expectedMinutes) + ' | ' + fmtHours(actual) + ' | ' + mdCell(p.status || 'In progress') + ' | ' + mdCell(p.note || '-') + ' |');
+  }); else L.push('| - | - | - | - | - | - | - | - |');
+  L.push('');
+  L.push('---');
+  L.push('');
+  L.push('Exported by Time Tracking & Improvement v1.1. Section 5, "Time records", can be re-imported by this tool as is; the other sections are a summary report and are skipped on import.');
+  return L.join('\n');
+}
+function download(name, content, mime){
+  const blob = new Blob(['\ufeff' + content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+}
+
+// ===================== Sample data =====================
+const DEMO_TEXT = [
+  '## 2026-11-16',
+  '- C revision | Study | 2h30m',
+  '- Reliability notes | Study | 90 min',
+  '- English listening 45min #language',
+  '## 2026-11-17',
+  '| Event | Type | Duration | Note |',
+  '| --- | --- | --- | --- |',
+  '| Math modelling review | Study | 1.5h | Review problem B |',
+  '| Gym | Health | 1h | Cardio |',
+  '- Blender modelling 2h [skill]',
+  '## 2026-11-18',
+  'event: C revision; type: Study; duration: 2h; note: pointers and structs',
+  '- English listening 30min #language',
+  '- Reading 1h #language'
+].join('\n');
+function loadDemo(){
+  const res = parseDocument(DEMO_TEXT);
+  state.records = state.records.concat(res.rows);
+  ensureMeta();
+  save(); renderAll();
+  toast('Loaded ' + res.rows.length + ' sample records');
+}
+
+// ===================== Event binding =====================
+// entry form
+document.getElementById('recDate').value = todayStr();
+document.getElementById('planDate').value = todayStr();
+document.getElementById('formRecord').addEventListener('submit', function(e){
+  e.preventDefault();
+  const event = document.getElementById('recEvent').value.trim();
+  const type = document.getElementById('recType').value.trim();
+  const amount = parseFloat(document.getElementById('recAmount').value);
+  const unit = parseFloat(document.getElementById('recUnit').value);
+  const date = document.getElementById('recDate').value || todayStr();
+  const note = document.getElementById('recNote').value.trim();
+  if(!event || !type || !(amount > 0)){ toast('Fill in the event, the type and the duration'); return; }
+  state.records.push({ id: uid(), date: date, event: event, type: type, minutes: Math.round(amount*unit), note: note, source: 'manual' });
+  metaOf(event);
+  save(); renderAll();
+  document.getElementById('recAmount').value = '';
+  document.getElementById('recNote').value = '';
+  toast('Added: ' + event + ' | ' + fmtMin(Math.round(amount*unit)));
+});
+// plan form
+document.getElementById('formPlan').addEventListener('submit', function(e){
+  e.preventDefault();
+  const title = document.getElementById('planTitle').value.trim();
+  if(!title){ toast('Give the plan a name'); return; }
+  const amount = parseFloat(document.getElementById('planAmount').value);
+  const unit = parseFloat(document.getElementById('planUnit').value);
+  state.plans.push({
+    id: uid(), title: title,
+    type: document.getElementById('planType').value.trim(),
+    status: document.getElementById('planStatus').value,
+    expectedDate: document.getElementById('planDate').value,
+    expectedTime: document.getElementById('planTime').value,
+    expectedMinutes: amount > 0 ? Math.round(amount*unit) : 0,
+    note: document.getElementById('planNote').value.trim(),
+    createdAt: todayStr()
+  });
+  save(); renderPlans();
+  ['planTitle','planType','planAmount','planNote'].forEach(function(id){ document.getElementById(id).value = ''; });
+  toast('Plan created: ' + title);
+});
+// global change delegation
+document.addEventListener('change', function(e){
+  const el = e.target, f = el.getAttribute('data-field');
+  if(f === 'preview-check'){
+    const i = parseInt(el.getAttribute('data-i'), 10);
+    if(previewRows[i]) previewRows[i]._on = el.checked;
+    return;
+  }
+  if(f === 'chart-type'){ state.ui.chartType = el.value; save(); renderCharts(); return; }
+  if(f === 'filter-type'){ state.ui.filterType = el.value; state.ui.filterEvent = ''; save(); renderTable(); return; }
+  if(f === 'filter-event'){ state.ui.filterEvent = el.value; save(); renderTable(); return; }
+  if(f === 'plan-status'){
+    const p = state.plans.find(function(x){ return x.id === el.getAttribute('data-id'); });
+    if(p){ p.status = el.value; save(); renderPlans(); }
+    return;
+  }
+  if(f === 'goal-beginner' || f === 'goal-master'){
+    const v = parseFloat(el.value);
+    if(v > 0){ state.goals[f === 'goal-beginner' ? 'beginner' : 'master'] = v; save(); }
+    renderProgress(); return;
+  }
+  if(f === 'goal-beginner-note' || f === 'goal-master-note'){
+    state.goals[f === 'goal-beginner-note' ? 'beginnerNote' : 'masterNote'] = el.value; save(); return;
+  }
+  if(f && f.indexOf('ev-') === 0){
+    const name = el.getAttribute('data-event');
+    const m = metaOf(name);
+    if(f === 'ev-beginner' || f === 'ev-master'){
+      const v = parseFloat(el.value);
+      if(v > 0) m[f === 'ev-beginner' ? 'beginner' : 'master'] = v;
+    } else if(f === 'ev-note') m.note = el.value;
+    else if(f === 'ev-achieved') m.achieved = el.value;
+    save(); renderProgress(); renderStats(); return;
+  }
+});
+// file picker and drag & drop
+const fileInput = document.getElementById('fileInput');
+const dz = document.getElementById('dropzone');
+dz.addEventListener('click', function(){ fileInput.click(); });
+fileInput.addEventListener('change', function(){ handleFiles(fileInput.files); fileInput.value = ''; });
+['dragenter','dragover'].forEach(function(t){ dz.addEventListener(t, function(e){ e.preventDefault(); dz.classList.add('drag'); }); });
+['dragleave','drop'].forEach(function(t){ dz.addEventListener(t, function(e){ e.preventDefault(); dz.classList.remove('drag'); }); });
+dz.addEventListener('drop', function(e){ handleFiles(e.dataTransfer.files); });
+function handleFiles(files){
+  const list = Array.from(files || []).filter(function(f){ return /\.(txt|md|markdown)$/i.test(f.name) || /text\//.test(f.type); });
+  if(!list.length){ toast('Choose a .txt or .md file'); return; }
+  Promise.all(list.map(function(f){ return f.text(); })).then(function(texts){
+    const all = texts.join('\n');
+    document.getElementById('importText').value = all;
+    doParse(all);
+  }).catch(function(){ toast('Could not read the file'); });
+}
+// global click delegation
+document.addEventListener('click', function(e){
+  const el = e.target.closest('[data-action]');
+  if(!el) return;
+  const act = el.getAttribute('data-action');
+  if(act === 'clear-form'){
+    ['recAmount','recNote','recEvent','recType'].forEach(function(id){ document.getElementById(id).value = ''; });
+    document.getElementById('recDate').value = todayStr(); return;
+  }
+  if(act === 'import-sample'){ document.getElementById('importText').value = DEMO_TEXT; toast('Sample text inserted - click Parse text to see the result'); return; }
+  if(act === 'parse-text'){ doParse(document.getElementById('importText').value); return; }
+  if(act === 'import-cancel'){ previewRows = []; renderPreview(null); return; }
+  if(act === 'import-confirm'){
+    const rows = previewRows.filter(function(r){ return r._on !== false; }).map(function(r){
+      return { id: uid(), date: r.date, event: r.event, type: r.type, minutes: r.minutes, note: r.note, source: 'import' };
+    });
+    if(!rows.length){ toast('No rows are checked'); return; }
+    state.records = state.records.concat(rows);
+    rows.forEach(function(r){ metaOf(r.event); });
+    save(); renderAll(); previewRows = []; renderPreview(null);
+    document.getElementById('importText').value = '';
+    toast('Imported ' + rows.length + ' records'); return;
+  }
+  if(act === 'pick-type'){
+    state.ui.chartType = el.getAttribute('data-name'); save(); renderCharts(); return;
+  }
+  if(act === 'pick-event'){
+    const name = el.getAttribute('data-name');
+    state.ui.filterEvent = name; state.ui.filterType = '';
+    save(); renderTable(); openPanel('panel-data');
+    document.getElementById('filterEventSel').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    toast('Filtered the data table to "' + name + '"'); return;
+  }
+  if(act === 'del-record'){
+    const id = el.getAttribute('data-id');
+    state.records = state.records.filter(function(r){ return r.id !== id; });
+    save(); renderAll(); toast('Record deleted'); return;
+  }
+  if(act === 'del-plan'){
+    const id = el.getAttribute('data-id');
+    state.plans = state.plans.filter(function(p){ return p.id !== id; });
+    save(); renderPlans(); toast('Plan deleted'); return;
+  }
+  if(act === 'prefill-record'){
+    document.getElementById('recEvent').value = el.getAttribute('data-title') || '';
+    document.getElementById('recType').value = el.getAttribute('data-type') || '';
+    document.getElementById('recDate').value = todayStr();
+    openPanel('panel-entry');
+    document.getElementById('recAmount').focus();
+    toast('Event and type prefilled - just add the duration'); return;
+  }
+  if(act === 'apply-goals-all'){
+    Object.keys(state.eventMeta).forEach(function(k){
+      state.eventMeta[k].beginner = state.goals.beginner;
+      state.eventMeta[k].master = state.goals.master;
+    });
+    save(); renderProgress(); toast('Default goals applied to every event'); return;
+  }
+  if(act === 'export-md'){
+    download('time-tracking_' + todayStr() + '.md', buildMarkdown(), 'text/markdown;charset=utf-8');
+    toast('Markdown exported'); return;
+  }
+  if(act === 'load-demo'){ loadDemo(); return; }
+  if(act === 'clear-all'){
+    if(!confirm('Clear every record, plan and goal setting? This cannot be undone - export a .md backup first.')) return;
+    if(!confirm('Confirm once more: all local data will be deleted.')) return;
+    state = blankState(); save(); previewRows = []; renderPreview(null); renderAll();
+    toast('All data cleared'); return;
+  }
+});
+// boot
+ensureMeta();
+renderAll();
+</script>
+</body>
+</html>

@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>What to Eat Today | Diet Log</title>
+<style>
+/* ============================================================
+   DIET LOG - visual layer
+   Near-black ground, lava orange, high-contrast white;
+   clipped corners, hazard stripes, industrial numbering.
+   ============================================================ */
+:root{
+  --bg:#08090b; --bg2:#101215; --panel:#15181c; --panel2:#1c2026;
+  --line:#2c3138; --ink:#f4f5f1; --dim:#8d939c; --faint:#585f68;
+  --lava:#ff3d17; --lava2:#ff7a18; --amber:#ffc224; --ok:#79e08b;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+  --mono:"Cascadia Mono","Consolas","JetBrains Mono",monospace;
+}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{
+  margin:0; min-height:100vh; color:var(--ink); font-family:var(--sans);
+  background:
+    radial-gradient(ellipse 70% 46% at 88% -8%, rgba(255,61,23,.20), transparent 72%),
+    radial-gradient(ellipse 52% 42% at -8% 104%, rgba(255,122,24,.10), transparent 72%),
+    repeating-linear-gradient(0deg, transparent 0 39px, rgba(255,255,255,.018) 39px 40px),
+    repeating-linear-gradient(90deg, transparent 0 39px, rgba(255,255,255,.018) 39px 40px),
+    var(--bg);
+  background-attachment:fixed;
+}
+body::before{
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.28;
+  background:repeating-linear-gradient(0deg, rgba(0,0,0,.20) 0 1px, transparent 1px 3px);
+}
+.wrap{position:relative; z-index:1; max-width:1320px; margin:0 auto; padding:0 22px 60px}
+button,input,select,textarea{font-family:inherit}
+a{color:var(--amber)}
+
+/* ---------- Masthead ---------- */
+.hazard{height:9px; background:repeating-linear-gradient(135deg,var(--lava) 0 15px,#0b0c0e 15px 30px)}
+.masthead{position:relative; padding:30px 0 22px; border-bottom:1px solid var(--line)}
+.masthead__id{font:700 12px/1 var(--mono); letter-spacing:.28em; color:var(--lava); display:flex; gap:16px; align-items:center; flex-wrap:wrap}
+.masthead__id span{color:var(--dim); letter-spacing:.18em}
+.masthead__id em{font-style:normal; background:var(--lava); color:#0a0a0a; padding:4px 8px; letter-spacing:.08em}
+.masthead h1{
+  margin:14px 0 4px; font-size:clamp(42px,7.4vw,96px); font-weight:900; line-height:.98;
+  letter-spacing:-.055em; text-shadow:0 0 42px rgba(255,61,23,.32);
+}
+.masthead h1 i{font-style:normal; color:var(--lava)}
+.masthead__sub{font:600 13px/1.6 var(--mono); color:var(--dim); letter-spacing:.06em}
+.masthead__sub b{color:var(--amber); font-weight:700}
+.masthead__stats{display:flex; flex-wrap:wrap; gap:10px; margin-top:20px}
+.stat{
+  background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--lava);
+  padding:9px 14px; min-width:132px;
+}
+.stat small{display:block; font:600 10px/1.4 var(--mono); letter-spacing:.14em; color:var(--dim)}
+.stat b{font:900 22px/1.2 var(--mono); color:var(--ink)}
+.stat b.hot{color:var(--amber)}
+.storage-note{font:600 11px/1.5 var(--mono); color:var(--ok); align-self:center; margin-left:auto}
+.storage-note.bad{color:var(--lava)}
+
+/* ---------- Grid and panels ---------- */
+.grid{display:grid; grid-template-columns:minmax(320px,0.9fr) minmax(0,1.35fr); gap:20px; margin-top:24px}
+.grid--full{grid-template-columns:1fr}
+.panel{
+  background:linear-gradient(160deg,rgba(255,255,255,.025),transparent 42%),var(--panel);
+  border:1px solid var(--line); border-top:3px solid var(--lava); padding:20px 22px 24px;
+  position:relative; box-shadow:0 16px 48px rgba(0,0,0,.42);
+}
+.panel::after{
+  content:""; position:absolute; right:-1px; top:-3px; width:26px; height:26px;
+  background:linear-gradient(225deg,var(--bg) 50%,var(--lava) 50%);
+}
+.panel__head{display:flex; align-items:baseline; gap:12px; margin:0 0 6px; flex-wrap:wrap}
+.panel__no{font:900 13px/1 var(--mono); color:var(--lava); letter-spacing:.1em}
+.panel__title{font-size:21px; font-weight:900; letter-spacing:-.02em; margin:0}
+.panel__en{font:700 10px/1 var(--mono); color:var(--faint); letter-spacing:.2em}
+.panel__hint{font:500 12px/1.7 var(--sans); color:var(--dim); margin:0 0 18px}
+.hint-bar{
+  background:repeating-linear-gradient(135deg,rgba(255,61,23,.13) 0 8px,transparent 8px 16px);
+  border-left:3px solid var(--lava); padding:8px 12px; font:500 12px/1.6 var(--sans); color:var(--dim); margin:0 0 18px;
+}
+.hint-bar b{color:var(--ink)}
+
+/* ---------- Form ---------- */
+.field{margin-bottom:14px}
+.field label{display:block; font:700 11px/1.4 var(--mono); letter-spacing:.14em; color:var(--dim); margin-bottom:7px}
+.field label b{color:var(--lava)}
+input[type=text],input[type=date],textarea,select{
+  width:100%; background:#0b0d10; color:var(--ink); border:1px solid var(--line);
+  border-left:3px solid var(--lava); padding:11px 13px; font-size:14px; border-radius:0;
+  transition:border-color .16s,box-shadow .16s,background .16s;
+}
+textarea{resize:vertical; line-height:1.6}
+input:focus,textarea:focus,select:focus{
+  outline:none; border-color:var(--amber); border-left-color:var(--amber); background:#101318;
+  box-shadow:0 0 0 1px var(--amber),0 0 24px rgba(255,194,36,.20);
+}
+input::placeholder,textarea::placeholder{color:var(--faint)}
+.meal-field{position:relative}
+.meal-field__tag{
+  position:absolute; right:10px; top:9px; font:900 10px/1 var(--mono);
+  color:var(--faint); letter-spacing:.12em; pointer-events:none;
+}
+.date-row{display:flex; gap:8px; align-items:stretch}
+.date-row input{flex:1}
+.btn{
+  cursor:pointer; border:1px solid var(--line); background:var(--panel2); color:var(--ink);
+  padding:11px 16px; font-size:13px; font-weight:800; letter-spacing:.02em;
+  transition:transform .14s ease,background .14s,box-shadow .14s,color .14s,border-color .14s;
+  clip-path:polygon(0 0,calc(100% - 11px) 0,100% 11px,100% 100%,11px 100%,0 calc(100% - 11px));
+}
+.btn:hover{border-color:var(--amber); color:var(--amber); transform:translate(-2px,-2px)}
+.btn:active{transform:translate(1px,1px) scale(.985)}
+.btn--primary{background:var(--lava); color:#0a0a0a; border-color:var(--lava); font-size:15px; font-weight:900}
+.btn--primary:hover{background:var(--lava2); color:#0a0a0a; border-color:var(--lava2); box-shadow:5px 5px 0 #000}
+.btn--ghost{background:transparent}
+.btn--danger{border-color:rgba(255,61,23,.6); color:var(--lava)}
+.btn--danger:hover{background:var(--lava); color:#0a0a0a}
+.btn--wide{width:100%}
+.btn-row{display:flex; gap:10px; flex-wrap:wrap; margin-top:16px}
+.btn-row .btn{flex:1 1 auto}
+.kbd{font:700 10px/1 var(--mono); color:var(--faint); margin-top:12px; letter-spacing:.06em}
+
+/* ---------- Tabs and pool ---------- */
+.tabs{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:0 0 18px}
+.tab{
+  cursor:pointer; border:1px solid var(--line); background:#0d1013; color:var(--dim);
+  padding:12px 8px; text-align:left; transition:.15s ease;
+  clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%);
+}
+.tab b{display:block; font-size:17px; font-weight:900; color:var(--ink)}
+.tab small{font:700 10px/1.4 var(--mono); letter-spacing:.12em; color:var(--faint)}
+.tab:hover{border-color:var(--lava); transform:translateY(-2px)}
+.tab.is-active{background:var(--lava); border-color:var(--lava)}
+.tab.is-active b{color:#0a0a0a}
+.tab.is-active small{color:rgba(0,0,0,.62)}
+.pool{display:flex; flex-direction:column; gap:10px; max-height:620px; overflow-y:auto; padding-right:6px}
+.pool::-webkit-scrollbar{width:8px}
+.pool::-webkit-scrollbar-track{background:#0b0d10}
+.pool::-webkit-scrollbar-thumb{background:var(--lava)}
+.dish{
+  display:grid; grid-template-columns:58px minmax(0,1fr); gap:12px;
+  background:var(--panel2); border:1px solid var(--line); padding:13px 14px;
+  transition:border-color .15s,transform .15s,box-shadow .15s;
+}
+.dish:hover{border-color:var(--lava); transform:translateX(3px); box-shadow:-4px 0 0 var(--lava)}
+.dish__rank{font:900 34px/1 var(--mono); color:var(--lava); padding-top:2px}
+.dish:nth-child(n+4) .dish__rank{color:var(--faint)}
+.dish__top{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap}
+.dish__name{font-size:17px; font-weight:900; margin:0; letter-spacing:-.01em; word-break:break-all}
+.dish__count{margin-left:auto; font:700 11px/1 var(--mono); color:var(--dim); white-space:nowrap}
+.dish__count b{font-size:19px; color:var(--amber)}
+.dish__count span{color:var(--faint); margin-left:6px}
+.dish__bar{height:6px; background:#090b0d; margin:9px 0 11px; overflow:hidden}
+.dish__bar i{display:block; height:100%; background:linear-gradient(90deg,var(--lava),var(--amber)); box-shadow:0 0 14px rgba(255,122,24,.6)}
+.dish__tools{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+.stars{display:flex; align-items:center; gap:1px; flex:0 0 auto}
+.stars button{
+  background:none; border:0; cursor:pointer; padding:0 2px; font-size:20px; line-height:1;
+  color:#40454d; transition:transform .12s,color .12s,text-shadow .12s;
+}
+.stars button:hover{transform:scale(1.28); color:var(--amber)}
+.stars button.on{color:var(--amber); text-shadow:0 0 12px rgba(255,194,36,.55)}
+.rating-txt{font:700 10px/1 var(--mono); color:var(--faint); margin-left:6px; min-width:48px}
+.note-input{flex:1 1 190px; min-width:150px; padding:7px 10px !important; font-size:12px !important; border-left-width:2px !important}
+.note-input.is-saved{border-left-color:var(--ok) !important; box-shadow:0 0 0 1px rgba(121,224,139,.35)}
+.mini-btn{
+  background:none; border:1px solid var(--line); color:var(--faint); cursor:pointer;
+  font:700 10px/1 var(--mono); padding:6px 8px; transition:.14s;
+}
+.mini-btn:hover{border-color:var(--lava); color:var(--lava)}
+.empty{
+  border:1px dashed var(--line); padding:34px 18px; text-align:center; color:var(--faint);
+  font:600 12px/1.8 var(--mono); letter-spacing:.06em;
+}
+.empty b{display:block; font-size:26px; color:var(--lava); font-family:var(--sans); margin-bottom:8px}
+
+/* ---------- Timeline ---------- */
+.log{max-height:460px; overflow-y:auto; padding-right:6px}
+.log::-webkit-scrollbar{width:8px}
+.log::-webkit-scrollbar-track{background:#0b0d10}
+.log::-webkit-scrollbar-thumb{background:#3b414a}
+.log-day{border-top:1px dashed var(--line); padding:12px 0 14px}
+.log-day__head{display:flex; align-items:baseline; gap:12px; margin-bottom:9px}
+.log-day__head b{font:900 17px/1 var(--mono); color:var(--amber); letter-spacing:.04em}
+.log-day__head small{font:600 11px/1 var(--mono); color:var(--faint)}
+.log-row{display:flex; gap:12px; align-items:flex-start; margin:5px 0}
+.log-row__tag{
+  flex:0 0 46px; font:900 11px/1.7 var(--mono); color:var(--dim);
+  border-left:2px solid var(--lava); padding-left:8px;
+}
+.chips{display:flex; flex-wrap:wrap; gap:6px}
+.chip{
+  display:inline-flex; align-items:center; gap:7px; background:#0b0d10; border:1px solid var(--line);
+  padding:5px 7px 5px 10px; font-size:12px;
+}
+.chip button{background:none; border:0; color:var(--faint); cursor:pointer; font-size:15px; line-height:1; padding:0 2px}
+.chip button:hover{color:var(--lava)}
+.muted{color:var(--faint); font-size:12px; font-style:normal}
+
+/* ---------- Import and export ---------- */
+.io-grid{display:grid; grid-template-columns:1fr 1fr; gap:22px}
+.io-box{background:#0e1114; border:1px solid var(--line); padding:16px}
+.io-box h3{margin:0 0 4px; font-size:15px; font-weight:900}
+.io-box h3 span{font:700 10px/1 var(--mono); color:var(--lava); margin-right:8px; letter-spacing:.1em}
+.io-box p{margin:0 0 12px; font:500 11px/1.6 var(--sans); color:var(--dim)}
+.io-box textarea{font:500 12px/1.6 var(--mono); min-height:132px; border-left-color:var(--line)}
+.io-box textarea:focus{border-left-color:var(--amber)}
+.sel-row{display:flex; gap:10px; align-items:center; margin-bottom:12px; flex-wrap:wrap}
+.sel-row label{font:700 11px/1 var(--mono); color:var(--dim); letter-spacing:.08em; white-space:nowrap}
+.sel-row select{flex:1 1 180px; padding:8px 10px; font-size:12px; border-left-width:2px}
+.file-label{
+  display:block; border:1px dashed var(--line); padding:10px 12px; cursor:pointer;
+  font:600 11px/1.5 var(--mono); color:var(--dim); margin-bottom:10px; transition:.14s;
+}
+.file-label:hover{border-color:var(--amber); color:var(--amber)}
+.file-label input{display:none}
+.report{
+  margin-top:12px; background:#0a0c0e; border-left:3px solid var(--ok); padding:11px 13px;
+  font:600 12px/1.8 var(--mono); color:var(--dim); white-space:pre-wrap; word-break:break-all;
+}
+.report.err{border-left-color:var(--lava)}
+.report b{color:var(--ink)}
+.report:empty{display:none}
+.format-note{
+  margin-top:16px; border-top:1px solid var(--line); padding-top:14px;
+  font:500 11px/1.9 var(--mono); color:var(--faint);
+}
+.format-note code{color:var(--amber); background:#0a0c0e; padding:2px 5px}
+
+/* ---------- Feedback layer ---------- */
+#toastHost{position:fixed; right:20px; bottom:20px; z-index:90; display:flex; flex-direction:column; gap:10px; pointer-events:none}
+.toast{
+  min-width:280px; max-width:400px; background:#171a1f; border:1px solid var(--line);
+  border-left:6px solid var(--lava); padding:13px 17px; box-shadow:0 14px 44px rgba(0,0,0,.7);
+  animation:toastIn .22s cubic-bezier(.2,.8,.2,1);
+}
+.toast--ok{border-left-color:var(--ok)}
+.toast--warn{border-left-color:var(--amber)}
+.toast__tag{font:900 10px/1 var(--mono); letter-spacing:.18em; color:var(--lava); margin-bottom:7px}
+.toast--ok .toast__tag{color:var(--ok)} .toast--warn .toast__tag{color:var(--amber)}
+.toast b{display:block; font-size:15px; margin-bottom:3px}
+.toast p{margin:0; font:500 12px/1.6 var(--sans); color:var(--dim)}
+.toast.is-out{opacity:0; transform:translateX(26px); transition:.26s}
+@keyframes toastIn{from{opacity:0;transform:translateX(36px)}to{opacity:1;transform:none}}
+.modal-mask{
+  position:fixed; inset:0; z-index:100; background:rgba(0,0,0,.80); display:grid; place-items:center; padding:20px;
+  backdrop-filter:blur(3px);
+}
+.is-hidden{display:none !important}
+.modal{
+  width:min(460px,100%); background:var(--panel); border:1px solid var(--line);
+  border-top:5px solid var(--lava); padding:24px; box-shadow:0 24px 80px #000;
+}
+.modal__no{font:900 11px/1 var(--mono); color:var(--lava); letter-spacing:.2em}
+.modal h3{margin:10px 0 10px; font-size:22px; font-weight:900}
+.modal p{margin:0 0 20px; font-size:13px; line-height:1.8; color:var(--dim)}
+.modal__row{display:flex; gap:10px}
+.modal__row .btn{flex:1}
+.foot{margin-top:26px; border-top:1px solid var(--line); padding-top:14px; font:600 11px/1.8 var(--mono); color:var(--faint); display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap}
+@media (max-width:940px){
+  .grid,.io-grid{grid-template-columns:1fr}
+  .masthead h1{font-size:clamp(38px,11vw,64px)}
+  .storage-note{margin-left:0}
+}
+@media (max-width:520px){
+  .wrap{padding:0 12px 40px}
+  .panel{padding:16px 14px 20px}
+  .dish{grid-template-columns:40px minmax(0,1fr); gap:8px}
+  .dish__rank{font-size:25px}
+  .btn-row{flex-direction:column}
+}
+</style>
+</head>
+<body>
+<div class="hazard"></div>
+<div class="wrap">
+
+  <header class="masthead">
+    <div class="masthead__id">
+      <em>DIET LOG</em><span>MEAL ARCHIVE SYSTEM / BUILD 1.0</span><span>NO SERVER | OFFLINE</span>
+    </div>
+    <h1>What to <i>eat</i></h1>
+    <div class="masthead__sub">Meal records | frequency counts | dish ratings / <b>stored in this browser only</b></div>
+    <div class="masthead__stats" id="headerStats"></div>
+  </header>
+
+  <main>
+    <div class="grid">
+      <!-- Entry -->
+      <section class="panel">
+        <div class="panel__head"><span class="panel__no">01 /</span><h2 class="panel__title">Write to the archive</h2><span class="panel__en">ENTRY</span></div>
+        <p class="panel__hint">Several dishes per meal are fine - separate them with a comma, a semicolon, a slash or a line break.</p>
+        <div class="hint-bar">The same dish at the same meal on the same day counts <b>once</b>; repeats are skipped automatically, so frequencies never inflate.</div>
+        <form id="entryForm" autocomplete="off">
+          <div class="field">
+            <label for="inDate">Date <b>DATE</b></label>
+            <div class="date-row">
+              <input type="date" id="inDate" required>
+              <button type="button" class="btn btn--ghost" id="btnToday">Today</button>
+            </div>
+          </div>
+          <div class="field meal-field">
+            <label for="inBreakfast">Breakfast <b>BREAKFAST</b></label>
+            <textarea id="inBreakfast" rows="2" placeholder="e.g. soy milk, fried dough, boiled egg"></textarea>
+            <span class="meal-field__tag">01</span>
+          </div>
+          <div class="field meal-field">
+            <label for="inLunch">Lunch <b>LUNCH</b></label>
+            <textarea id="inLunch" rows="2" placeholder="e.g. braised pork, rice, seaweed soup"></textarea>
+            <span class="meal-field__tag">02</span>
+          </div>
+          <div class="field meal-field">
+            <label for="inDinner">Dinner <b>DINNER</b></label>
+            <textarea id="inDinner" rows="2" placeholder="e.g. tomato and egg noodles"></textarea>
+            <span class="meal-field__tag">03</span>
+          </div>
+          <div class="btn-row">
+            <button type="submit" class="btn btn--primary btn--wide">Write to the archive &rarr;</button>
+            <button type="button" class="btn btn--ghost" id="btnClearForm">Clear</button>
+          </div>
+          <div class="kbd">Shortcut: Ctrl / Cmd + Enter submits the form</div>
+        </form>
+      </section>
+
+      <!-- Frequency pool -->
+      <section class="panel">
+        <div class="panel__head"><span class="panel__no">02 /</span><h2 class="panel__title">Dish frequency pool</h2><span class="panel__en">FREQUENCY POOL</span></div>
+        <p class="panel__hint">Sorted by count, descending. Click a star to rate (click the same star again to clear it); notes save themselves.</p>
+        <div class="tabs" id="poolTabs"></div>
+        <div class="pool" id="poolList"></div>
+      </section>
+    </div>
+
+    <div class="grid grid--full" style="margin-top:20px">
+      <section class="panel">
+        <div class="panel__head"><span class="panel__no">03 /</span><h2 class="panel__title">Timeline</h2><span class="panel__en">TIMELINE</span></div>
+        <p class="panel__hint">Newest first. Click the &times; beside a dish to delete that single record.</p>
+        <div class="log" id="recordLog"></div>
+        <div class="btn-row">
+          <button type="button" class="btn btn--danger" data-action="clear-all">Clear all data</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="grid grid--full" style="margin-top:20px">
+      <section class="panel">
+        <div class="panel__head"><span class="panel__no">04 /</span><h2 class="panel__title">Import and export</h2><span class="panel__en">I/O | TXT &amp; MD</span></div>
+        <p class="panel__hint">TXT and MD share one line protocol and both import back directly; MD simply adds readable headings and notes.</p>
+        <div class="io-grid">
+          <div class="io-box">
+            <h3><span>OUT</span>Export the archive</h3>
+            <p>The exported text also lands in the box below, ready to copy.</p>
+            <div class="btn-row" style="margin-top:0">
+              <button type="button" class="btn btn--primary" data-action="export" data-format="txt">Export TXT</button>
+              <button type="button" class="btn btn--primary" data-action="export" data-format="md">Export MD</button>
+              <button type="button" class="btn btn--ghost" data-action="copy-export">Copy</button>
+            </div>
+            <textarea id="exportPreview" style="margin-top:12px" placeholder="Click a button above to generate the export text..." spellcheck="false"></textarea>
+          </div>
+          <div class="io-box">
+            <h3><span>IN</span>Import an archive</h3>
+            <p>Pick a file or paste the text, parse it for a dry run, then confirm the import.</p>
+            <div class="sel-row">
+              <label for="importMode">Mode</label>
+              <select id="importMode">
+                <option value="merge">Merge (local metadata wins)</option>
+                <option value="update">Update (imported metadata wins)</option>
+                <option value="replace">Replace (wipe and rebuild)</option>
+              </select>
+            </div>
+            <label class="file-label">Choose a .txt / .md file
+              <input type="file" id="importFile" accept=".txt,.md,.markdown,text/plain,text/markdown">
+            </label>
+            <textarea id="importText" placeholder="Or paste exported TXT / MD content here..." spellcheck="false"></textarea>
+            <div class="btn-row">
+              <button type="button" class="btn" data-action="parse">Parse preview</button>
+              <button type="button" class="btn btn--primary" data-action="do-import">Confirm import</button>
+            </div>
+            <div class="report" id="ioReport"></div>
+          </div>
+        </div>
+        <div class="format-note">
+          Line protocol: <code>[RECORD] date | meal | dish, dish</code> / <code>[META] meal | dish | rating(0-5) | note</code><br>
+          Backslashes, pipes, the dish separator and line breaks inside a field are escaped and restored losslessly; non-protocol lines (headings, rules, prose) are ignored.<br>
+          Primary key = <code>date + meal + normalized dish name</code> (normalization drops whitespace). Merge and update de-duplicate on that key; replace wipes the local archive first.
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <span>DIET LOG / MEAL ARCHIVE | LOCAL STORAGE ONLY</span>
+    <span id="footTime">-</span>
+  </footer>
+</div>
+
+<div id="toastHost"></div>
+
+<div class="modal-mask is-hidden" id="modal">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal__no">CONFIRM / PLEASE CONFIRM</div>
+    <h3 data-role="title"></h3>
+    <p data-role="body"></p>
+    <div class="modal__row">
+      <button type="button" class="btn btn--ghost" data-role="no">Cancel</button>
+      <button type="button" class="btn btn--danger" data-role="yes">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ==================================================================
+   Layer 0 / constants and small utilities (no business state)
+   ================================================================== */
+const MEALS = [
+  { key:'breakfast', label:'Breakfast', en:'BREAKFAST', no:'01' },
+  { key:'lunch',     label:'Lunch',     en:'LUNCH',     no:'02' },
+  { key:'dinner',    label:'Dinner',    en:'DINNER',    no:'03' }
+];
+const MEAL_BY_KEY = Object.fromEntries(MEALS.map(m => [m.key, m]));
+// Aliases written as unicode escapes keep archives from the Chinese UI importable
+// while this file stays pure ASCII.
+const MEAL_ALIAS = {
+  'breakfast':'breakfast','bf':'breakfast',
+  'lunch':'lunch','l':'lunch',
+  'dinner':'dinner','supper':'dinner','d':'dinner',
+  '\u65E9':'breakfast',
+  '\u65E9\u9910':'breakfast',
+  '\u65E9\u996D':'breakfast',
+  '\u65E9\u6668':'breakfast',
+  '\u5348':'lunch',
+  '\u5348\u9910':'lunch',
+  '\u5348\u996D':'lunch',
+  '\u665A':'dinner',
+  '\u665A\u9910':'dinner',
+  '\u665A\u996D':'dinner',
+};
+
+const U = (() => {
+  const ESC = { '\\':'\\\\', '|':'\\p', '\u3001':'\\d', '\n':'\\n', '\r':'\\r' };
+  const UNESC = { '\\':'\\', 'p':'|', 'd':'\u3001', 'n':'\n', 'r':'\r' };
+  const HTML = { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' };
+
+  /** Escape one protocol field so separators and the escape char cannot collide */
+  function escField(v){
+    return String(v == null ? '' : v).replace(/[\\|\u3001\n\r]/g, c => ESC[c]);
+  }
+  /** Restore one protocol field */
+  function unescField(v){
+    return String(v == null ? '' : v).replace(/\\([\\pdnr])/g, (m, c) => (UNESC[c] === undefined ? c : UNESC[c]));
+  }
+  /** Split on unescaped separators, returning fragments that are still escaped */
+  function splitRaw(s, sep){
+    const out = []; let cur = '';
+    for (let i = 0; i < s.length; i++){
+      const ch = s[i];
+      if (ch === '\\' && i + 1 < s.length){ cur += ch + s[++i]; continue; }
+      if (ch === sep){ out.push(cur.trim()); cur = ''; continue; }
+      cur += ch;
+    }
+    out.push(cur.trim());
+    return out;
+  }
+  /** Split a typed line into dish names */
+  function parseDishes(text){
+    return String(text == null ? '' : text)
+      .split(/[\u3001,\uFF0C;\uFF1B\/\r\n]+/)
+      .map(s => s.trim().replace(/[\s\u3000]+/g, ' '))
+      .filter(Boolean);
+  }
+  /** Normalize a dish name: whitespace is dropped, which makes it usable in the primary key */
+  function normKey(v){ return String(v == null ? '' : v).replace(/[\s\u3000]+/g, ''); }
+  function escapeHtml(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, c => HTML[c]); }
+  function mealFromLabel(v){
+    const s = String(v == null ? '' : v).trim().toLowerCase();
+    if (!s) return '';
+    if (MEAL_BY_KEY[s]) return s;
+    return MEAL_ALIAS[s] || '';
+  }
+  function pad(n){ return String(n).padStart(2, '0'); }
+  function todayStr(){
+    const d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function nowStr(){
+    const d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' +
+      pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  }
+  function validDate(s){
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+    const p = s.split('-').map(Number);
+    const dt = new Date(p[0], p[1] - 1, p[2]);
+    return dt.getFullYear() === p[0] && dt.getMonth() === p[1] - 1 && dt.getDate() === p[2];
+  }
+  function weekday(s){
+    const p = s.split('-').map(Number);
+    return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(p[0], p[1] - 1, p[2]).getDay()];
+  }
+  function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function debounce(fn, ms){
+    let t;
+    const wrapped = (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
+    wrapped.cancel = () => clearTimeout(t);
+    return wrapped;
+  }
+  function download(filename, text, withBom){
+    const blob = new Blob([withBom === false ? '' : '\ufeff', text], { type:'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+  }
+  return { escField, unescField, splitRaw, parseDishes, normKey, escapeHtml, mealFromLabel,
+           todayStr, nowStr, validDate, weekday, uid, debounce, download };
+})();
+
+/* ==================================================================
+   Layer 1 / DataStore
+   Responsibility: read and write state, de-duplicate on the primary key,
+   persist to localStorage, commit imports.
+   state = { version, records:[{id,date,meal,dish,key}], meta:{ 'meal::key':{note,rating} }, updatedAt }
+   ================================================================== */
+class DataStore {
+  constructor(storageKey){
+    this.storageKey = storageKey;
+    this.memoryOnly = false;
+    this.state = this._load();
+  }
+  _empty(){ return { version:1, records:[], meta:{}, updatedAt:'' }; }
+  metaKey(meal, key){ return meal + '::' + key; }
+
+  _normalize(raw){
+    const out = this._empty();
+    if (!raw || typeof raw !== 'object') return out;
+    const seen = new Set();
+    (Array.isArray(raw.records) ? raw.records : []).forEach(r => {
+      const date = String(r && r.date != null ? r.date : '').trim();
+      const meal = U.mealFromLabel(r && r.meal);
+      const dish = String(r && r.dish != null ? r.dish : '').trim();
+      const key = U.normKey(dish);
+      if (!U.validDate(date) || !meal || !key) return;
+      const pk = date + '|' + meal + '|' + key;
+      if (seen.has(pk)) return;
+      seen.add(pk);
+      out.records.push({ id:String(r.id || U.uid()), date, meal, dish, key });
+    });
+    const meta = (raw.meta && typeof raw.meta === 'object') ? raw.meta : {};
+    Object.keys(meta).forEach(k => {
+      const meal = k.split('::')[0];
+      const key = k.slice(meal.length + 2);
+      if (!MEAL_BY_KEY[meal] || !key) return;
+      const m = meta[k] || {};
+      const note = String(m.note == null ? '' : m.note);
+      const rating = Math.max(0, Math.min(5, parseInt(m.rating, 10) || 0));
+      if (!note && !rating) return;
+      out.meta[this.metaKey(meal, key)] = { note, rating };
+    });
+    out.updatedAt = String(raw.updatedAt || '');
+    return out;
+  }
+  _load(){
+    try {
+      const raw = localStorage.getItem(this.storageKey);
+      if (raw) return this._normalize(JSON.parse(raw));
+    } catch (e) { this.memoryOnly = true; }
+    return this._empty();
+  }
+  save(){
+    this.state.updatedAt = U.nowStr();
+    try {
+      localStorage.setItem(this.storageKey, JSON.stringify(this.state));
+      this.memoryOnly = false;
+      return true;
+    } catch (e) { this.memoryOnly = true; return false; }
+  }
+  _push(date, meal, dish){
+    const key = U.normKey(dish);
+    this.state.records.push({ id:U.uid(), date, meal, dish, key });
+  }
+  addEntry(date, mealMap){
+    if (!U.validDate(date)) return { ok:false, reason:'Invalid date - use YYYY-MM-DD and a real calendar date' };
+    const existing = new Set(this.state.records.map(r => r.date + '|' + r.meal + '|' + r.key));
+    let added = 0, duplicated = 0;
+    MEALS.forEach(m => {
+      (mealMap[m.key] || []).forEach(dish => {
+        const key = U.normKey(dish);
+        if (!key) return;
+        const pk = date + '|' + m.key + '|' + key;
+        if (existing.has(pk)) { duplicated++; return; }
+        existing.add(pk);
+        this._push(date, m.key, dish);
+        added++;
+      });
+    });
+    if (added) this.save();
+    return { ok:true, added, duplicated };
+  }
+  getMeta(meal, key){
+    return this.state.meta[this.metaKey(meal, key)] || { note:'', rating:0 };
+  }
+  setMeta(meal, key, patch){
+    const k = this.metaKey(meal, key);
+    const cur = this.getMeta(meal, key);
+    const next = {
+      note: patch.note === undefined ? cur.note : String(patch.note),
+      rating: patch.rating === undefined ? cur.rating : Math.max(0, Math.min(5, patch.rating | 0))
+    };
+    if (!next.note && !next.rating) delete this.state.meta[k];
+    else this.state.meta[k] = next;
+    this.save();
+  }
+  deleteRecord(id){
+    const before = this.state.records.length;
+    this.state.records = this.state.records.filter(r => r.id !== id);
+    if (this.state.records.length !== before) this.save();
+    return before - this.state.records.length;
+  }
+  removeDish(meal, key){
+    const before = this.state.records.length;
+    this.state.records = this.state.records.filter(r => !(r.meal === meal && r.key === key));
+    delete this.state.meta[this.metaKey(meal, key)];
+    this.save();
+    return before - this.state.records.length;
+  }
+  clearAll(){
+    this.state = this._empty();
+    this.save();
+  }
+  /** Count metadata entries that no longer have a matching record */
+  orphanMetaCount(){
+    const keys = new Set(this.state.records.map(r => this.metaKey(r.meal, r.key)));
+    return Object.keys(this.state.meta).filter(k => !keys.has(k)).length;
+  }
+  /**
+   * Commit an imported payload.
+   * mode: merge (local metadata wins) | update (imported metadata wins) | replace (wipe and rebuild)
+   */
+  importPayload(payload, mode){
+    const report = {
+      mode, recordsAdded:0, recordsSkipped:0,
+      metaAdded:0, metaUpdated:0, metaKept:0,
+      errors:(payload.errors || []).slice(), orphan:0
+    };
+    if (mode === 'replace'){
+      this.state = this._empty();
+      const seen = new Set();
+      payload.records.forEach(r => {
+        const key = U.normKey(r.dish);
+        const pk = r.date + '|' + r.meal + '|' + key;
+        if (!key || seen.has(pk)) { report.recordsSkipped++; return; }
+        seen.add(pk); this._push(r.date, r.meal, r.dish); report.recordsAdded++;
+      });
+      payload.meta.forEach(m => {
+        const k = this.metaKey(m.meal, U.normKey(m.dish));
+        if (!U.normKey(m.dish)) return;
+        if (!m.note && !m.rating) return;
+        if (!this.state.meta[k]) report.metaAdded++;
+        else report.metaUpdated++;
+        this.state.meta[k] = { note:m.note || '', rating:m.rating || 0 };
+      });
+      this.save();
+      report.orphan = this.orphanMetaCount();
+      return report;
+    }
+    const existing = new Set(this.state.records.map(r => r.date + '|' + r.meal + '|' + r.key));
+    payload.records.forEach(r => {
+      const key = U.normKey(r.dish);
+      const pk = r.date + '|' + r.meal + '|' + key;
+      if (!key || existing.has(pk)) { report.recordsSkipped++; return; }
+      existing.add(pk); this._push(r.date, r.meal, r.dish); report.recordsAdded++;
+    });
+    payload.meta.forEach(m => {
+      const key = U.normKey(m.dish);
+      if (!key || (!m.note && !m.rating)) return;
+      const k = this.metaKey(m.meal, key);
+      const cur = this.state.meta[k];
+      if (!cur){ this.state.meta[k] = { note:m.note || '', rating:m.rating || 0 }; report.metaAdded++; return; }
+      if (mode === 'update'){
+        const merged = { note:m.note || cur.note, rating:m.rating || cur.rating };
+        if (merged.note !== cur.note || merged.rating !== cur.rating){
+          this.state.meta[k] = merged; report.metaUpdated++;
+        } else report.metaKept++;
+      } else report.metaKept++;
+    });
+    this.save();
+    report.orphan = this.orphanMetaCount();
+    return report;
+  }
+}
+
+/* ==================================================================
+   Layer 2 / Analyzer (pure functions, never mutates state)
+   ================================================================== */
+class Analyzer {
+  static pool(state, meal){
+    const counts = new Map();
+    state.records.forEach(r => {
+      if (r.meal !== meal) return;
+      const e = counts.get(r.key) || { key:r.key, dish:r.dish, count:0 };
+      e.count++;
+      counts.set(r.key, e);
+    });
+    const list = Array.from(counts.values());
+    const total = list.reduce((s, e) => s + e.count, 0);
+    const max = list.length ? Math.max.apply(null, list.map(e => e.count)) : 1;
+    list.sort((a, b) => (b.count - a.count) || a.dish.localeCompare(b.dish, 'en'));
+    return list.map((e, i) => {
+      const m = state.meta[Analyzer._metaKey(meal, e.key)] || { note:'', rating:0 };
+      return {
+        rank:i + 1, key:e.key, dish:e.dish, meal, count:e.count,
+        share:total ? (e.count / total * 100) : 0,
+        width:6 + 94 * (e.count / max),
+        note:m.note || '', rating:m.rating || 0
+      };
+    });
+  }
+  static _metaKey(meal, key){ return meal + '::' + key; }
+  static all(state){
+    const out = {};
+    MEALS.forEach(m => { out[m.key] = Analyzer.pool(state, m.key); });
+    return out;
+  }
+  static summary(state){
+    return {
+      records:state.records.length,
+      days:new Set(state.records.map(r => r.date)).size,
+      types:new Set(state.records.map(r => r.meal + '::' + r.key)).size,
+      meta:Object.keys(state.meta).length,
+      updatedAt:state.updatedAt || '-'
+    };
+  }
+  static timeline(state){
+    const map = new Map();
+    state.records.forEach(r => {
+      if (!map.has(r.date)) map.set(r.date, {});
+      const d = map.get(r.date);
+      if (!d[r.meal]) d[r.meal] = [];
+      d[r.meal].push(r);
+    });
+    return Array.from(map.entries())
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map(([date, meals]) => ({ date, meals }));
+  }
+}
+
+/* ==================================================================
+   Layer 3 / Codec (pure serialization and parsing, touches neither DOM nor storage)
+   ================================================================== */
+class Codec {
+  static serialize(state, format){
+    const isMd = format === 'md';
+    const s = Analyzer.summary(state);
+    const timeline = Analyzer.timeline(state);
+    const L = [];
+    if (isMd){
+      L.push('# Diet Log | meal record archive');
+      L.push('');
+      L.push('> FORMAT: VA-DIET/1 | this file imports straight back into the Diet Log tool.');
+      L.push('> The parser reads RECORD / META markers at the start of a line; all other prose is free-form.');
+      L.push('');
+      L.push('- Exported at: ' + U.nowStr());
+      L.push('- Records: ' + s.records + ' | Days: ' + s.days + ' | Dish types: ' + s.types);
+      L.push('');
+      L.push('## Records');
+      L.push('');
+    } else {
+      L.push('DIET LOG / MEAL ARCHIVE');
+      L.push('FORMAT: VA-DIET/1');
+      L.push('EXPORTED: ' + U.nowStr());
+      L.push('SUMMARY: records=' + s.records + ' days=' + s.days + ' types=' + s.types);
+      L.push('----------------------------------------');
+    }
+    const prefix = isMd ? '- ' : '';
+    timeline.forEach(day => {
+      MEALS.forEach(m => {
+        const arr = day.meals[m.key];
+        if (!arr || !arr.length) return;
+        const dishes = arr.map(r => U.escField(r.dish)).join('\u3001');
+        L.push(prefix + '[RECORD] ' + day.date + ' | ' + m.label + ' | ' + dishes);
+      });
+    });
+    if (isMd){ L.push(''); L.push('## Dish notes and ratings'); L.push(''); }
+    else L.push('----------------------------------------');
+    Object.keys(state.meta).sort().forEach(k => {
+      const meal = k.split('::')[0];
+      const key = k.slice(meal.length + 2);
+      const rec = state.records.find(r => r.meal === meal && r.key === key);
+      const dish = rec ? rec.dish : key;
+      const m = state.meta[k];
+      L.push(prefix + '[META] ' + MEAL_BY_KEY[meal].label + ' | ' + U.escField(dish) +
+             ' | ' + (m.rating || 0) + ' | ' + U.escField(m.note || ''));
+    });
+    if (isMd){ L.push(''); L.push('---'); L.push('> End of file.'); }
+    else L.push('[END]');
+    return L.join('\n') + '\n';
+  }
+
+  static parse(text){
+    const payload = { records:[], meta:[], errors:[], format:'' };
+    const src = String(text == null ? '' : text).replace(/^\uFEFF/, '');
+    if (!src.trim()){ payload.errors.push('The content is empty'); return payload; }
+    src.split(/\r?\n/).forEach((line, i) => {
+      // Only markers at the start of a line count (an optional "- " list prefix is allowed),
+      // so a marker quoted in prose is never mistaken for data
+      let m = line.match(/^\s*(?:-\s*)?\[RECORD\]\s*(.*)$/);
+      if (m){
+        const p = U.splitRaw(m[1], '|');
+        const date = U.unescField(p[0] || '');
+        const meal = U.mealFromLabel(U.unescField(p[1] || ''));
+        const dishes = U.splitRaw(p[2] || '', '\u3001').map(U.unescField).filter(Boolean);
+        if (!U.validDate(date) || !meal || !dishes.length){
+          payload.errors.push('Line ' + (i + 1) + ': invalid record fields (date / meal / dishes)'); return;
+        }
+        dishes.forEach(d => payload.records.push({ date, meal, dish:d }));
+        return;
+      }
+      m = line.match(/^\s*(?:-\s*)?\[META\]\s*(.*)$/);
+      if (m){
+        const p = U.splitRaw(m[1], '|');
+        const meal = U.mealFromLabel(U.unescField(p[0] || ''));
+        const dish = U.unescField(p[1] || '');
+        const rating = Math.max(0, Math.min(5, parseInt(p[2], 10) || 0));
+        const note = U.unescField(p.slice(3).join('|') || '');
+        if (!meal || !U.normKey(dish)){
+          payload.errors.push('Line ' + (i + 1) + ': invalid metadata fields (meal / dish)'); return;
+        }
+        payload.meta.push({ meal, dish, rating, note });
+        return;
+      }
+      if (/FORMAT:\s*`?VA-DIET\/1`?/.test(line)) payload.format = 'VA-DIET/1';
+    });
+    return payload;
+  }
+}
+
+/* ==================================================================
+   Layer 4 / View (takes data in, emits events out, never touches the data layer)
+   ================================================================== */
+class View {
+  constructor(handlers){
+    this.h = handlers;
+    this.activeMeal = 'breakfast';
+    this.$ = id => document.getElementById(id);
+    this._bind();
+  }
+  _bind(){
+    this.$('entryForm').addEventListener('submit', e => {
+      e.preventDefault();
+      this.h.onAdd(this.readForm());
+    });
+    this.$('entryForm').addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter'){
+        e.preventDefault();
+        this.h.onAdd(this.readForm());
+      }
+    });
+    this.$('btnToday').addEventListener('click', () => { this.$('inDate').value = U.todayStr(); });
+    this.$('btnClearForm').addEventListener('click', () => this.clearForm());
+    this.$('importFile').addEventListener('change', e => this.h.onFile(e.target.files && e.target.files[0]));
+
+    document.addEventListener('click', e => {
+      const t = e.target.closest('[data-action]');
+      if (!t) return;
+      const a = t.dataset.action, d = t.dataset;
+      switch (a){
+        case 'tab':          this.h.onTab(d.meal); break;
+        case 'star':         this.h.onRate(d.meal, d.key, Number(d.value)); break;
+        case 'remove-dish':  this.h.onRemoveDish(d.meal, d.key, d.dish); break;
+        case 'del-record':   this.h.onDeleteRecord(d.id); break;
+        case 'clear-all':    this.h.onClearAll(); break;
+        case 'export':       this.h.onExport(d.format); break;
+        case 'copy-export':  this.h.onCopyExport(); break;
+        case 'parse':        this.h.onParse(); break;
+        case 'do-import':    this.h.onImport(); break;
+      }
+    });
+    document.addEventListener('input', e => {
+      const t = e.target.closest('[data-action="note"]');
+      if (t) this.h.onNote(t.dataset.meal, t.dataset.key, t.value, t);
+    });
+  }
+  readForm(){
+    return {
+      date:this.$('inDate').value,
+      meals:{
+        breakfast:U.parseDishes(this.$('inBreakfast').value),
+        lunch:U.parseDishes(this.$('inLunch').value),
+        dinner:U.parseDishes(this.$('inDinner').value)
+      }
+    };
+  }
+  clearForm(keepDate){
+    ['inBreakfast','inLunch','inDinner'].forEach(id => { this.$(id).value = ''; });
+    if (keepDate) this.$('inDate').value = keepDate;
+    this.$('inBreakfast').focus();
+  }
+  setDateToday(){ if (!this.$('inDate').value) this.$('inDate').value = U.todayStr(); }
+  readMode(){ return this.$('importMode').value; }
+  readImportText(){ return this.$('importText').value; }
+  setImportText(v){ this.$('importText').value = v; }
+  setExportPreview(v){ this.$('exportPreview').value = v; }
+  getExportPreview(){ return this.$('exportPreview').value; }
+  setReport(text, isError){
+    const el = this.$('ioReport');
+    el.textContent = text;
+    el.classList.toggle('err', !!isError);
+  }
+  markSaved(el){
+    el.classList.add('is-saved');
+    setTimeout(() => el.classList.remove('is-saved'), 900);
+  }
+
+  renderAll(data){
+    this._renderHeader(data.summary, data.memoryOnly);
+    this._renderTabs(data.pools);
+    this._renderPool(data.pools[this.activeMeal]);
+    this._renderLog(data.timeline);
+    this.$('footTime').textContent = 'Last write: ' + data.summary.updatedAt;
+  }
+  _renderHeader(s, memoryOnly){
+    const items = [
+      ['RECORDS', s.records, 'hot'],
+      ['DAYS', s.days, ''],
+      ['DISH TYPES', s.types, ''],
+      ['RATED', s.meta, '']
+    ];
+    const note = memoryOnly
+      ? '<div class="storage-note bad">LIMITED - local storage unavailable, memory only, data is lost on refresh</div>'
+      : '<div class="storage-note">&#9679; LOCAL STORAGE CONNECTED</div>';
+    this.$('headerStats').innerHTML = items.map(([label, val, cls]) =>
+      '<div class="stat"><small>' + label + '</small><b class="' + cls + '">' + val + '</b></div>'
+    ).join('') + note;
+  }
+  _renderTabs(pools){
+    this.$('poolTabs').innerHTML = MEALS.map(m =>
+      '<button type="button" class="tab ' + (m.key === this.activeMeal ? 'is-active' : '') + '"' +
+      ' data-action="tab" data-meal="' + m.key + '">' +
+      '<small>' + m.no + ' / ' + m.en + '</small>' +
+      '<b>' + m.label + ' | ' + pools[m.key].length + '</b></button>'
+    ).join('');
+  }
+  _renderPool(items){
+    const host = this.$('poolList');
+    if (!items.length){
+      host.innerHTML = '<div class="empty"><b>This pool is empty</b>No records for this meal yet<br>Write to the archive on the left and dishes collect here</div>';
+      return;
+    }
+    host.innerHTML = items.map(it => {
+      const stars = [1,2,3,4,5].map(v =>
+        '<button type="button" data-action="star" data-meal="' + it.meal + '"' +
+        ' data-key="' + U.escapeHtml(it.key) + '" data-value="' + v + '"' +
+        ' class="' + (v <= it.rating ? 'on' : '') + '" title="Rate ' + v + ' / 5">&#9733;</button>'
+      ).join('');
+      return '<article class="dish">' +
+        '<div class="dish__rank">' + String(it.rank).padStart(2, '0') + '</div>' +
+        '<div class="dish__body">' +
+          '<div class="dish__top">' +
+            '<h4 class="dish__name">' + U.escapeHtml(it.dish) + '</h4>' +
+            '<div class="dish__count"><b>' + it.count + '</b> times<span>' + it.share.toFixed(1) + '%</span></div>' +
+            '<button type="button" class="mini-btn" data-action="remove-dish" data-meal="' + it.meal + '"' +
+            ' data-key="' + U.escapeHtml(it.key) + '" data-dish="' + U.escapeHtml(it.dish) + '">Remove</button>' +
+          '</div>' +
+          '<div class="dish__bar"><i style="width:' + it.width.toFixed(1) + '%"></i></div>' +
+          '<div class="dish__tools">' +
+            '<div class="stars">' + stars + '<span class="rating-txt">' +
+              (it.rating ? it.rating + ' / 5' : 'not rated') + '</span></div>' +
+            '<input type="text" class="note-input" data-action="note" data-meal="' + it.meal + '"' +
+            ' data-key="' + U.escapeHtml(it.key) + '" value="' + U.escapeHtml(it.note) + '"' +
+            ' placeholder="Add a note... (saves automatically)">' +
+          '</div>' +
+        '</div>' +
+      '</article>';
+    }).join('');
+  }
+  _renderLog(timeline){
+    const host = this.$('recordLog');
+    if (!timeline.length){
+      host.innerHTML = '<div class="empty"><b>No records yet</b>Log your first meal and the history builds from here</div>';
+      return;
+    }
+    host.innerHTML = timeline.map(day => {
+      const count = MEALS.reduce((n, m) => n + ((day.meals[m.key] || []).length), 0);
+      const rows = MEALS.map(m => {
+        const arr = day.meals[m.key] || [];
+        const chips = arr.length
+          ? arr.map(r =>
+              '<span class="chip">' + U.escapeHtml(r.dish) +
+              '<button type="button" data-action="del-record" data-id="' + U.escapeHtml(r.id) +
+              '" title="Delete this record">&times;</button></span>'
+            ).join('')
+          : '<i class="muted">-</i>';
+        return '<div class="log-row"><span class="log-row__tag">' + m.label + '</span>' +
+               '<div class="chips">' + chips + '</div></div>';
+      }).join('');
+      return '<div class="log-day"><div class="log-day__head"><b>' + U.escapeHtml(day.date) +
+             '</b><small>' + U.weekday(day.date) + ' | ' + count + ' items</small></div>' + rows + '</div>';
+    }).join('');
+  }
+
+  toast(kind, title, msg){
+    const el = document.createElement('div');
+    const tag = kind === 'ok' ? 'SUCCESS' : kind === 'warn' ? 'NOTICE' : 'ERROR';
+    el.className = 'toast toast--' + kind;
+    el.innerHTML = '<div class="toast__tag">' + tag + '</div><b>' + U.escapeHtml(title) + '</b><p>' +
+                   U.escapeHtml(msg) + '</p>';
+    this.$('toastHost').appendChild(el);
+    setTimeout(() => {
+      el.classList.add('is-out');
+      setTimeout(() => el.remove(), 280);
+    }, 3600);
+  }
+  confirm(title, body){
+    return new Promise(resolve => {
+      const mask = this.$('modal');
+      mask.querySelector('[data-role="title"]').textContent = title;
+      mask.querySelector('[data-role="body"]').textContent = body;
+      const yes = mask.querySelector('[data-role="yes"]');
+      const no = mask.querySelector('[data-role="no"]');
+      const done = v => {
+        mask.classList.add('is-hidden');
+        mask.onclick = null;
+        yes.onclick = null; no.onclick = null;
+        resolve(v);
+      };
+      yes.onclick = () => done(true);
+      no.onclick = () => done(false);
+      mask.onclick = e => { if (e.target === mask) done(false); };
+      mask.classList.remove('is-hidden');
+      no.focus();
+    });
+  }
+}
+
+/* ==================================================================
+   Layer 5 / App (wires the layers together and holds interaction state)
+   ================================================================== */
+class App {
+  constructor(){
+    this.store = new DataStore('va-diet-log:v1');
+    this.view = new View(this._handlers());
+    this.payload = null;                  // most recent parse result
+    this.lastParsedText = '';             // source text that produced payload
+    this.exportText = '';                 // most recent export text
+    this.pendingNote = null;              // note edit not yet committed
+    this.noteSave = U.debounce((meal, key, value, el) => {
+      this.store.setMeta(meal, key, { note:value });
+      this.pendingNote = null;
+      this.view.markSaved(el);
+      this.warnStorage();
+    }, 420);
+    this.view.setDateToday();
+    this.refresh();
+  }
+  /** Commit an in-flight note before re-rendering, so a DOM rebuild cannot lose it */
+  flushNote(){
+    if (!this.pendingNote) return;
+    const p = this.pendingNote;
+    this.noteSave.cancel();
+    this.pendingNote = null;
+    this.store.setMeta(p.meal, p.key, { note:p.value });
+  }
+  _handlers(){
+    return {
+      onAdd:        form => this.add(form),
+      onTab:        meal => { this.view.activeMeal = meal; this.refresh(); },
+      onRate:       (meal, key, v) => this.rate(meal, key, v),
+      onNote:       (meal, key, v, el) => {
+        this.pendingNote = { meal, key, value:v };
+        this.noteSave(meal, key, v, el);
+      },
+      onRemoveDish: (meal, key, dish) => this.removeDish(meal, key, dish),
+      onDeleteRecord: id => { if (this.store.deleteRecord(id)) this.refresh(); },
+      onClearAll:   () => this.clearAll(),
+      onExport:     fmt => this.exportTo(fmt),
+      onCopyExport: () => this.copyExport(),
+      onParse:      () => this.parseOnly(),
+      onImport:     () => this.doImport(),
+      onFile:       file => this.loadFile(file)
+    };
+  }
+  refresh(){
+    this.flushNote();
+    const s = this.store.state;
+    this.view.renderAll({
+      summary:Analyzer.summary(s),
+      pools:Analyzer.all(s),
+      timeline:Analyzer.timeline(s),
+      memoryOnly:this.store.memoryOnly
+    });
+  }
+  warnStorage(){
+    if (!this.store.memoryOnly || this.storageWarned) return;
+    this.storageWarned = true;
+    this.view.toast('warn', 'Could not write to local storage', 'Data lives only on this page - use export to keep a TXT / MD file.');
+  }
+  add(form){
+    if (!form.meals.breakfast.length && !form.meals.lunch.length && !form.meals.dinner.length){
+      this.view.toast('warn', 'Nothing to write', 'Fill in at least one dish.'); return;
+    }
+    const r = this.store.addEntry(form.date, form.meals);
+    if (!r.ok){ this.view.toast('error', 'Write failed', r.reason); return; }
+    if (!r.added){
+      this.view.toast('warn', 'Nothing new', 'All ' + r.duplicated + ' records already exist in the archive and were skipped.'); return;
+    }
+    this.view.clearForm(form.date);
+    this.refresh();
+    this.view.toast('ok', 'Written to the archive',
+      r.added + ' records added' + (r.duplicated ? ', ' + r.duplicated + ' duplicates skipped' : '') + '.');
+    this.warnStorage();
+  }
+  rate(meal, key, value){
+    const cur = this.store.getMeta(meal, key).rating;
+    this.store.setMeta(meal, key, { rating:(cur === value ? 0 : value) });
+    this.refresh();
+    this.warnStorage();
+  }
+  async removeDish(meal, key, dish){
+    const ok = await this.view.confirm('Remove dish',
+      'This deletes every occurrence of "' + dish + '" at ' + MEAL_BY_KEY[meal].label +
+      ', together with its rating and note. It cannot be undone.');
+    if (!ok) return;
+    const n = this.store.removeDish(meal, key);
+    this.refresh();
+    this.view.toast('ok', 'Dish removed', n + ' records and their rating data deleted.');
+  }
+  async clearAll(){
+    const ok = await this.view.confirm('Clear all data',
+      'Every record, rating and note is deleted for good. Export a TXT / MD backup first.');
+    if (!ok) return;
+    this.store.clearAll();
+    this.payload = null;
+    this.lastParsedText = '';
+    this.view.setReport('');
+    this.refresh();
+    this.view.toast('ok', 'Archive cleared', 'Local storage now holds an empty archive.');
+  }
+  exportTo(format){
+    if (!this.store.state.records.length){
+      this.view.toast('warn', 'Nothing to export', 'Log at least one meal before exporting.'); return;
+    }
+    const text = Codec.serialize(this.store.state, format);
+    this.exportText = text;
+    this.view.setExportPreview(text);
+    const name = 'diet-log_' + U.todayStr() + '.' + format;
+    U.download(name, text, format !== 'md');
+    this.view.toast('ok', format.toUpperCase() + ' file generated',
+      name + ', ' + this.store.state.records.length + ' records; the text is in the preview box.');
+  }
+  async copyExport(){
+    const text = this.view.getExportPreview();
+    if (!text){ this.view.toast('warn', 'Nothing to copy', 'Click Export TXT or Export MD first.'); return; }
+    try {
+      await navigator.clipboard.writeText(text);
+      this.view.toast('ok', 'Copied to the clipboard', text.length + ' characters.');
+    } catch (e) {
+      const el = document.getElementById('exportPreview');
+      el.focus(); el.select();
+      this.view.toast('warn', 'The browser blocked the clipboard', 'The text is selected - press Ctrl + C to copy it.');
+    }
+  }
+  loadFile(file){
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      this.view.setImportText(String(reader.result || ''));
+      this.view.toast('ok', 'File loaded', file.name + ' - click Parse preview to check it.');
+    };
+    reader.onerror = () => this.view.toast('error', 'Could not read the file', 'Paste the text instead.');
+    reader.readAsText(file, 'UTF-8');
+  }
+  _collectPayload(){
+    const p = Codec.parse(this.view.readImportText());
+    this.payload = p;
+    return p;
+  }
+  parseOnly(){
+    const p = this._collectPayload();
+    this.lastParsedText = this.view.readImportText().trim();
+    if (!p.records.length && !p.meta.length){
+      this.view.setReport('Parse failed: no [RECORD] / [META] line was found.\n' +
+        (p.errors.join('\n') || 'Check that you pasted TXT / MD exported by this tool.'), true);
+      this.view.toast('error', 'Parse failed', 'No valid protocol line was recognised.');
+      return;
+    }
+    const uniq = new Set(p.records.map(r => r.date + '|' + r.meal + '|' + U.normKey(r.dish))).size;
+    const lines = [
+      'PARSE PREVIEW / DRY RUN - nothing written yet',
+      'Format marker: ' + (p.format || 'not declared (parsed by line protocol)'),
+      'Record lines expanded: ' + p.records.length + ', ' + uniq + ' after primary-key de-duplication',
+      'Metadata: ' + p.meta.length,
+      'Parse errors: ' + p.errors.length + ' lines',
+      'Import mode: ' + ({ merge:'merge', update:'update', replace:'replace' })[this.view.readMode()]
+    ];
+    if (p.errors.length) lines.push('Error detail:\n  ' + p.errors.slice(0, 6).join('\n  '));
+    lines.push('Click Confirm import when the preview looks right.');
+    this.view.setReport(lines.join('\n'), false);
+    this.view.toast('ok', 'Parse complete', p.records.length + ' records and ' + p.meta.length + ' metadata entries recognised.');
+  }
+  doImport(){
+    const source = this.view.readImportText().trim();
+    const p = (this.payload && source === this.lastParsedText) ? this.payload : this._collectPayload();
+    this.lastParsedText = source;
+    if (!p.records.length && !p.meta.length){
+      this.view.setReport('Import aborted: no valid data to import.\n' + p.errors.join('\n'), true);
+      this.view.toast('error', 'Import aborted', 'Parse some valid records first.'); return;
+    }
+    const mode = this.view.readMode();
+    const r = this.store.importPayload(p, mode);
+    this.refresh();
+    const label = { merge:'merge', update:'update', replace:'replace' }[mode];
+    const lines = [
+      'IMPORT COMPLETE [' + label + ']',
+      'Records: ' + r.recordsAdded + ' added | ' + r.recordsSkipped + ' skipped as duplicate or invalid',
+      'Metadata: ' + r.metaAdded + ' added | ' + r.metaUpdated + ' updated | ' + r.metaKept + ' kept',
+      'Archive now holds ' + Analyzer.summary(this.store.state).records + ' records',
+      'Parse errors: ' + r.errors.length + ' lines'
+    ];
+    if (r.orphan) lines.push('Orphan metadata: ' + r.orphan + ' (no matching record yet; it applies as soon as the dish reappears)');
+    if (r.errors.length) lines.push('Error detail:\n  ' + r.errors.slice(0, 6).join('\n  '));
+    if (mode === 'replace') lines.push('Note: replace mode wiped the previous archive.');
+    this.view.setReport(lines.join('\n'), r.errors.length > 0);
+    this.view.toast('ok', 'Import complete',
+      label + ' mode: ' + r.recordsAdded + ' records and ' + r.metaAdded + ' metadata entries added.');
+    this.warnStorage();
+  }
+}
+
+/* Boot: works whether or not the DOM is already ready */
+function boot(){ window.__app = new App(); }
+if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', boot);
+else boot();
+</script>
+</body>
+</html>

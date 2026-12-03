@@ -1,0 +1,1440 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EVENT / MATRIX - 3D event manager</title>
+<style>
+/* ============================================================
+   00 / design tokens (change these to reskin the whole app)
+   ============================================================ */
+:root{
+  --bg:#06070a;
+  --panel:#0c0e12;
+  --panel-2:#101319;
+  --field:#080a0e;
+  --line:#1d2129;
+  --line-2:#2c323c;
+  --txt:#e8eaee;
+  --txt-2:#9198a3;
+  --txt-3:#5c636e;
+  --accent:#f0f2f5;
+  --danger:#e0615c;
+  --axis-x:#d9705f;
+  --axis-y:#5aa9d6;
+  --axis-z:#a08cdb;
+  --mono:"JetBrains Mono","Cascadia Mono","Consolas","SFMono-Regular",monospace;
+  --sans:"Inter","Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --radius:2px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:var(--sans);color:var(--txt);background:var(--bg);
+  font-size:13px;line-height:1.5;overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+body::before{ /* fine grid plus a cold top glow, pure CSS, no image assets */
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(ellipse 80% 55% at 50% -10%, rgba(90,120,160,.10), transparent 70%),
+    linear-gradient(rgba(255,255,255,.017) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.017) 1px, transparent 1px);
+  background-size:100% 100%, 44px 44px, 44px 44px;
+}
+button,input,select{font-family:inherit;font-size:inherit;color:inherit;outline:none}
+button{cursor:pointer}
+::selection{background:rgba(240,242,245,.22)}
+/* scrollbars */
+*::-webkit-scrollbar{width:7px;height:7px}
+*::-webkit-scrollbar-track{background:transparent}
+*::-webkit-scrollbar-thumb{background:#282d35;border-radius:0}
+*::-webkit-scrollbar-thumb:hover{background:#3a414c}
+
+/* ============================================================
+   01 / skeleton layout
+   ============================================================ */
+.app{position:relative;z-index:1;display:flex;flex-direction:column;height:100vh}
+.topbar{
+  height:60px;flex:0 0 60px;display:flex;align-items:center;gap:22px;
+  padding:0 22px;border-bottom:1px solid var(--line);
+  background:rgba(8,9,12,.72);backdrop-filter:blur(14px);
+}
+.brand{display:flex;align-items:center;gap:11px;white-space:nowrap}
+.brand-mark{
+  width:26px;height:26px;border:1px solid var(--txt-2);position:relative;
+  display:grid;place-items:center;font:600 11px var(--mono);letter-spacing:-1px;
+}
+.brand-mark::after{content:"";position:absolute;inset:4px;border:1px solid rgba(255,255,255,.16)}
+.brand-text{font:600 13px var(--mono);letter-spacing:.22em}
+.brand-sub{font:400 10px var(--mono);color:var(--txt-3);letter-spacing:.14em;margin-top:1px}
+.topbar-rule{width:1px;height:24px;background:var(--line)}
+.top-stats{display:flex;gap:20px;font:400 10px var(--mono);letter-spacing:.1em;color:var(--txt-3)}
+.top-stats b{display:block;font-size:16px;line-height:1.15;color:var(--txt);font-weight:500;letter-spacing:0}
+.topbar-actions{margin-left:auto;display:flex;gap:8px;align-items:center}
+
+.main{
+  flex:1;min-height:0;display:grid;
+  grid-template-columns:340px minmax(380px,1fr) 390px;
+  gap:1px;background:var(--line);
+}
+.col{min-width:0;min-height:0;background:var(--panel);display:flex;flex-direction:column;overflow:hidden}
+.col-scroll{overflow-y:auto;overflow-x:hidden;flex:1;padding:18px}
+.col-scroll + .col-scroll{border-top:1px solid var(--line)}
+
+/* panel headings */
+.sec-head{display:flex;align-items:baseline;gap:10px;margin-bottom:14px}
+.sec-idx{font:500 10px var(--mono);color:var(--txt-3);letter-spacing:.1em}
+.sec-title{font:600 11px var(--mono);letter-spacing:.2em;text-transform:uppercase}
+.sec-note{font-size:10px;color:var(--txt-3);margin-left:auto;letter-spacing:.03em}
+
+/* ============================================================
+   02 / form controls
+   ============================================================ */
+.field{margin-bottom:13px}
+.field > label{display:block;font:500 10px var(--mono);letter-spacing:.12em;color:var(--txt-2);margin-bottom:6px}
+.input,select.input{
+  width:100%;height:34px;padding:0 10px;background:var(--field);
+  border:1px solid var(--line-2);border-radius:var(--radius);
+  color:var(--txt);transition:border-color .15s,box-shadow .15s;
+}
+.input:focus{border-color:#6c7582;box-shadow:0 0 0 2px rgba(240,242,245,.06)}
+.input::placeholder{color:var(--txt-3)}
+select.input{appearance:none;cursor:pointer;
+  background-image:linear-gradient(45deg,transparent 50%,var(--txt-2) 50%),linear-gradient(135deg,var(--txt-2) 50%,transparent 50%);
+  background-position:calc(100% - 15px) 15px,calc(100% - 10px) 15px;
+  background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:28px}
+select.input option{background:#0d0f13}
+.row-2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px}
+
+/* 0-100 slider rows */
+.slider-row{margin-bottom:11px}
+.slider-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
+.slider-top label{font:500 10px var(--mono);letter-spacing:.1em;color:var(--txt-2)}
+.slider-top .axis-tag{font:500 9px var(--mono);color:var(--txt-3);letter-spacing:.08em;margin-left:6px}
+.slider-val{display:flex;align-items:center;gap:4px}
+.slider-val input{
+  width:46px;height:23px;text-align:center;background:var(--field);
+  border:1px solid var(--line-2);border-radius:var(--radius);font:500 11px var(--mono);
+}
+.slider-val span{font:400 9px var(--mono);color:var(--txt-3)}
+input[type=range]{
+  -webkit-appearance:none;appearance:none;width:100%;height:3px;background:#252a33;
+  border-radius:0;cursor:pointer;display:block;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:11px;height:11px;border-radius:50%;
+  background:var(--accent);border:2px solid #0b0d11;box-shadow:0 0 0 1px var(--accent);
+}
+input[type=range]::-moz-range-thumb{
+  width:9px;height:9px;border-radius:50%;background:var(--accent);
+  border:2px solid #0b0d11;box-shadow:0 0 0 1px var(--accent);
+}
+.range-axis-x input[type=range]::-webkit-slider-thumb{background:var(--axis-x);box-shadow:0 0 0 1px var(--axis-x)}
+.range-axis-y input[type=range]::-webkit-slider-thumb{background:var(--axis-y);box-shadow:0 0 0 1px var(--axis-y)}
+.range-axis-z input[type=range]::-webkit-slider-thumb{background:var(--axis-z);box-shadow:0 0 0 1px var(--axis-z)}
+
+/* ============================================================
+   03 / buttons
+   ============================================================ */
+.btn{
+  height:30px;padding:0 13px;background:transparent;border:1px solid var(--line-2);
+  border-radius:var(--radius);font:500 10px var(--mono);letter-spacing:.12em;
+  text-transform:uppercase;color:var(--txt-2);white-space:nowrap;
+  transition:all .15s ease;
+}
+.btn:hover{border-color:var(--txt-2);color:var(--txt);background:rgba(255,255,255,.04)}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#0a0b0e;font-weight:700}
+.btn-primary:hover{background:#fff;border-color:#fff;color:#000}
+.btn-block{width:100%;height:36px;margin-top:4px}
+.btn-ghost{border-color:transparent;padding:0 8px}
+.btn-icon{
+  width:22px;height:22px;padding:0;display:grid;place-items:center;border:1px solid transparent;
+  background:transparent;color:var(--txt-3);font:400 15px/1 var(--sans);border-radius:var(--radius);
+}
+.btn-icon:hover{color:var(--danger);border-color:rgba(224,97,92,.4);background:rgba(224,97,92,.08)}
+.btn-mini{height:24px;padding:0 9px;font-size:9px}
+
+/* ============================================================
+   04 / library tree (library > month group > event)
+   ============================================================ */
+.lib-toolbar{display:flex;gap:7px;align-items:center;margin-bottom:14px}
+.lib-toolbar .btn{flex:0 0 auto}
+.lib-create{display:none;gap:7px;margin-bottom:12px}
+.lib-create.on{display:flex}
+.lib-create .input{flex:1;height:30px}
+.empty{
+  padding:26px 16px;text-align:center;border:1px dashed var(--line-2);
+  color:var(--txt-3);font-size:11px;line-height:1.8;
+}
+.lib{
+  border:1px solid var(--line);margin-bottom:9px;background:rgba(16,19,25,.5);
+}
+.lib-head{
+  display:flex;align-items:center;gap:9px;padding:10px 11px;cursor:pointer;
+  user-select:none;transition:background .15s;
+}
+.lib-head:hover{background:rgba(255,255,255,.025)}
+.caret{
+  width:12px;flex:0 0 12px;font:400 9px var(--mono);color:var(--txt-3);
+  transition:transform .18s ease;display:inline-block;
+}
+.lib.open > .lib-head .caret,.group.open > .group-head .caret{transform:rotate(90deg)}
+.lib-name{font:600 11px var(--mono);letter-spacing:.08em;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lib-count{font:400 10px var(--mono);color:var(--txt-3);white-space:nowrap}
+.lib-body{display:none;border-top:1px solid var(--line)}
+.lib.open > .lib-body{display:block}
+.group{border-bottom:1px solid var(--line)}
+.group:last-child{border-bottom:none}
+.group-head{
+  display:flex;align-items:center;gap:9px;padding:7px 11px 7px 24px;cursor:pointer;
+  user-select:none;background:rgba(255,255,255,.012);
+}
+.group-head:hover{background:rgba(255,255,255,.035)}
+.group-label{font:500 10px var(--mono);letter-spacing:.1em;color:var(--txt-2);flex:1}
+.group-items{display:none;padding:2px 0 6px}
+.group.open > .group-items{display:block}
+.ev{
+  display:flex;align-items:center;gap:9px;padding:6px 10px 6px 34px;
+  transition:background .15s;
+}
+.ev:hover{background:rgba(255,255,255,.028)}
+/* round checkboxes, to-do style */
+.ev-check{
+  appearance:none;-webkit-appearance:none;flex:0 0 15px;width:15px;height:15px;
+  border:1.5px solid var(--txt-3);border-radius:50%;background:transparent;
+  cursor:pointer;position:relative;transition:all .15s;
+}
+.ev-check:hover{border-color:var(--txt)}
+.ev-check:checked{background:var(--accent);border-color:var(--accent)}
+.ev-check:checked::after{
+  content:"";position:absolute;left:4px;top:1.5px;width:4px;height:8px;
+  border:solid #0a0b0e;border-width:0 1.6px 1.6px 0;transform:rotate(42deg);
+}
+.ev-main{flex:1;min-width:0}
+.ev-name{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.ev-meta{font:400 9px var(--mono);color:var(--txt-3);letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;margin-top:1px}
+.ev.done .ev-name{text-decoration:line-through;color:var(--txt-3)}
+.ev.done .ev-meta{opacity:.55}
+.ev-vec{font:500 9px var(--mono);color:var(--txt-2);white-space:nowrap;letter-spacing:.02em}
+.ev-vec i{font-style:normal;color:var(--txt-3)}
+
+/* ============================================================
+   05 / smart ranking
+   ============================================================ */
+.basis-box{
+  border:1px solid var(--line);padding:10px;background:rgba(16,19,25,.5);margin-bottom:13px;
+}
+.basis-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.basis-head span{font:500 10px var(--mono);letter-spacing:.1em;color:var(--txt-2)}
+.basis-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.basis-cell label{display:block;font:400 9px var(--mono);color:var(--txt-3);margin-bottom:3px;letter-spacing:.08em}
+.basis-cell input{width:100%;height:27px;text-align:center;background:var(--field);border:1px solid var(--line-2);border-radius:var(--radius);font:500 11px var(--mono)}
+.formula{margin-top:9px;font:400 9px/1.6 var(--mono);color:var(--txt-3);letter-spacing:.02em}
+.rec-list{display:flex;flex-direction:column;gap:5px}
+.rec{
+  display:grid;grid-template-columns:22px 1fr auto;gap:9px;align-items:center;
+  padding:8px 9px;border:1px solid var(--line);background:rgba(255,255,255,.012);
+  cursor:pointer;transition:all .15s;
+}
+.rec:hover{border-color:var(--line-2);background:rgba(255,255,255,.04)}
+.rec.active{border-color:rgba(240,242,245,.45);background:rgba(240,242,245,.06)}
+.rec-rank{font:500 11px var(--mono);color:var(--txt-3);text-align:center}
+.rec-body{min-width:0}
+.rec-name{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.rec-sub{font:400 9px var(--mono);color:var(--txt-3);margin-top:2px;display:block}
+.rec-bar{height:2px;background:#242932;margin-top:5px;position:relative}
+.rec-bar i{position:absolute;left:0;top:0;height:100%;background:var(--accent);display:block}
+.rec-score{font:600 13px var(--mono);color:var(--txt);text-align:right;letter-spacing:-.02em}
+.rec-score small{display:block;font:400 8px var(--mono);color:var(--txt-3);letter-spacing:.06em}
+
+/* ============================================================
+   06 / 3D view
+   ============================================================ */
+.view-col{background:#07080b;position:relative}
+.view-head{
+  position:absolute;top:0;left:0;right:0;z-index:3;padding:14px 16px;
+  display:flex;align-items:flex-start;gap:14px;pointer-events:none;
+}
+.view-title{font:600 11px var(--mono);letter-spacing:.2em;color:var(--txt)}
+.view-desc{font:400 10px var(--mono);color:var(--txt-3);margin-top:3px;letter-spacing:.02em}
+.legend{margin-left:auto;display:flex;gap:13px;pointer-events:auto}
+.legend span{font:400 9px var(--mono);color:var(--txt-3);letter-spacing:.04em;display:flex;align-items:center;gap:5px}
+.legend i{width:7px;height:7px;border-radius:50%;display:block}
+#canvasHost{position:absolute;inset:0;cursor:grab}
+#canvasHost.dragging{cursor:grabbing}
+#canvasHost canvas{display:block}
+.hud-tip{
+  position:absolute;z-index:5;pointer-events:none;display:none;
+  min-width:150px;max-width:250px;padding:9px 11px;
+  background:rgba(10,12,16,.94);border:1px solid var(--line-2);
+  box-shadow:0 8px 30px rgba(0,0,0,.6);font:400 10px/1.7 var(--mono);
+}
+.hud-tip b{display:block;font:600 11px var(--sans);margin-bottom:4px;color:var(--txt)}
+.hud-tip .k{color:var(--txt-3)}
+.view-foot{
+  position:absolute;bottom:0;left:0;right:0;z-index:3;padding:12px 16px;
+  display:flex;align-items:flex-end;gap:16px;pointer-events:none;
+}
+.axis-keys{display:flex;gap:14px;font:400 9px var(--mono);color:var(--txt-3);letter-spacing:.04em}
+.axis-keys b{font-weight:600}
+.view-hint{margin-left:auto;font:400 9px var(--mono);color:var(--txt-3);text-align:right;line-height:1.7}
+.view-error{
+  position:absolute;inset:0;z-index:8;display:none;place-items:center;
+  background:rgba(6,7,10,.96);padding:30px;text-align:center;
+}
+.view-error.on{display:grid}
+.view-error .box{max-width:420px;border:1px solid var(--danger);padding:24px;text-align:left}
+.view-error h3{font:600 12px var(--mono);letter-spacing:.12em;color:var(--danger);margin-bottom:10px}
+.view-error p{font-size:11px;color:var(--txt-2);line-height:1.9}
+
+/* ============================================================
+   07 / status bar and modal
+   ============================================================ */
+.statusbar{
+  height:34px;flex:0 0 34px;display:flex;align-items:center;gap:14px;
+  padding:0 18px;border-top:1px solid var(--line);
+  background:rgba(8,9,12,.86);font:400 10px var(--mono);color:var(--txt-3);letter-spacing:.03em;
+}
+#statusMsg{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#statusMsg.err{color:var(--danger)}
+#statusMsg.ok{color:#8fd0a6}
+.undo-btn{display:none}
+.undo-btn.on{display:inline-block}
+.modal-mask{
+  position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.72);
+  display:none;place-items:center;backdrop-filter:blur(4px);
+}
+.modal-mask.on{display:grid}
+.modal{
+  width:min(420px,90vw);background:var(--panel-2);border:1px solid var(--line-2);
+  padding:22px;box-shadow:0 24px 80px rgba(0,0,0,.7);
+}
+.modal h3{font:600 12px var(--mono);letter-spacing:.14em;margin-bottom:12px}
+.modal p{font-size:12px;color:var(--txt-2);line-height:1.9;margin-bottom:18px}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end}
+.drop-mask{
+  position:fixed;inset:0;z-index:60;display:none;place-items:center;
+  background:rgba(6,7,10,.9);border:2px dashed var(--txt-2);
+  font:600 14px var(--mono);letter-spacing:.16em;color:var(--txt);
+}
+.drop-mask.on{display:grid}
+
+/* narrow screens: the three columns stack vertically */
+@media (max-width:1180px){
+  body{overflow:auto}
+  .app{height:auto;min-height:100vh}
+  .main{grid-template-columns:1fr;grid-template-rows:auto 520px auto}
+  .col{min-height:0}
+  .col-scroll{max-height:none}
+  .view-col{min-height:520px}
+  .top-stats{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ Top bar ============ -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">EM</div>
+      <div>
+        <div class="brand-text">EVENT / MATRIX</div>
+        <div class="brand-sub">3D PRIORITY SYSTEM / v1.0</div>
+      </div>
+    </div>
+    <div class="topbar-rule"></div>
+    <div class="top-stats">
+      <div>Events<b id="statTotal">0</b></div>
+      <div>Open<b id="statOpen">0</b></div>
+      <div>Libraries<b id="statLibs">0</b></div>
+      <div>Plotted<b id="statPoints">0</b></div>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn" id="btnLoadDemo" title="Load sample events to try the 3D view">Load sample</button>
+      <button class="btn" id="btnImport">Import</button>
+      <button class="btn" id="btnExportTxt">Export .txt</button>
+      <button class="btn" id="btnExportMd">Export .md</button>
+      <button class="btn" id="btnReset" title="Erase all local data">Reset</button>
+    </div>
+  </header>
+
+  <!-- ============ Three-column body ============ -->
+  <div class="main">
+
+    <!-- Left column: create an event and see the ranking -->
+    <section class="col">
+      <div class="col-scroll">
+        <div class="sec-head">
+          <span class="sec-idx">01</span><span class="sec-title">Create event</span>
+          <span class="sec-note">CREATE</span>
+        </div>
+        <form id="eventForm" autocomplete="off">
+          <div class="field">
+            <label for="fName">Event name *</label>
+            <input class="input" id="fName" placeholder="e.g. finish the reliability report" maxlength="120" required>
+          </div>
+          <div class="field">
+            <label>Month range *</label>
+            <div class="row-2">
+              <input class="input" type="month" id="fStart" aria-label="Start month">
+              <input class="input" type="month" id="fEnd" aria-label="End month">
+            </div>
+          </div>
+          <div class="field">
+            <label for="fLib">Library</label>
+            <select class="input" id="fLib"></select>
+          </div>
+          <div class="field">
+            <label>Estimated effort (value and unit)</label>
+            <div class="row-2">
+              <input class="input" type="number" id="fCost" min="0" step="0.5" value="2" aria-label="Effort value">
+              <select class="input" id="fUnit" aria-label="Effort unit">
+                <option value="minutes">Minutes</option>
+                <option value="hours" selected>Hours</option>
+                <option value="days">Days</option>
+                <option value="weeks">Weeks</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="sec-head" style="margin-top:20px">
+            <span class="sec-idx">--</span><span class="sec-title">3D coordinates / integers 0-100</span>
+          </div>
+          <div class="slider-row range-axis-x">
+            <div class="slider-top">
+              <label for="fUrgency">Urgency <span class="axis-tag">X</span></label>
+              <div class="slider-val"><input type="number" id="nUrgency" min="0" max="100" step="1" value="50"><span>/100</span></div>
+            </div>
+            <input type="range" id="fUrgency" min="0" max="100" step="1" value="50">
+          </div>
+          <div class="slider-row range-axis-y">
+            <div class="slider-top">
+              <label for="fWilling">Willingness <span class="axis-tag">Y</span></label>
+              <div class="slider-val"><input type="number" id="nWilling" min="0" max="100" step="1" value="50"><span>/100</span></div>
+            </div>
+            <input type="range" id="fWilling" min="0" max="100" step="1" value="50">
+          </div>
+          <div class="slider-row range-axis-z">
+            <div class="slider-top">
+              <label for="fImpact">Impact <span class="axis-tag">Z / vertical axis</span></label>
+              <div class="slider-val"><input type="number" id="nImpact" min="0" max="100" step="1" value="50"><span>/100</span></div>
+            </div>
+            <input type="range" id="fImpact" min="0" max="100" step="1" value="50">
+          </div>
+          <button class="btn btn-primary btn-block" type="submit">+ Create event</button>
+        </form>
+      </div>
+
+      <div class="col-scroll" style="flex:1.15">
+        <div class="sec-head">
+          <span class="sec-idx">02</span><span class="sec-title">Smart ranking</span>
+          <span class="sec-note" id="recNote">Open events</span>
+        </div>
+        <!-- Basis vector: defaults to (1,1,1); edits re-rank the list immediately -->
+        <div class="basis-box">
+          <div class="basis-head">
+            <span>Basis vector b</span>
+            <button class="btn btn-mini" id="btnBasisReset">Reset to 1,1,1</button>
+          </div>
+          <div class="basis-grid">
+            <div class="basis-cell"><label>b.x</label><input type="number" id="bX" step="any" value="1"></div>
+            <div class="basis-cell"><label>b.y</label><input type="number" id="bY" step="any" value="1"></div>
+            <div class="basis-cell"><label>b.z</label><input type="number" id="bZ" step="any" value="1"></div>
+          </div>
+          <div class="formula">score = | v &times; b | ,&nbsp; v = (urgency, willingness, impact)<br>Sorted descending / completed events are excluded</div>
+        </div>
+        <div class="rec-list" id="recList"></div>
+      </div>
+    </section>
+
+    <!-- Centre column: the Three.js coordinate space -->
+    <section class="col view-col" id="viewCol">
+      <div class="view-head">
+        <div>
+          <div class="view-title">CARTESIAN / 3D VIEW</div>
+          <div class="view-desc">Right-handed / logical (x,y,z) maps to world (x, z, -y), keeping z vertical</div>
+        </div>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div id="canvasHost"><div class="hud-tip" id="hudTip"></div></div>
+      <div class="view-foot">
+        <div class="axis-keys">
+          <span><b style="color:var(--axis-x)">--- X</b> Urgency</span>
+          <span><b style="color:var(--axis-y)">--- Y</b> Willingness</span>
+          <span><b style="color:var(--axis-z)">--- Z</b> Impact (vertical)</span>
+        </div>
+        <div class="view-hint">Drag to orbit / scroll to zoom / hover to inspect / click a ranked item to highlight it</div>
+      </div>
+      <div class="view-error" id="viewError">
+        <div class="box">
+          <h3>THREE.JS NOT LOADED</h3>
+          <p>Make sure <b>three.min.js</b> (r159 UMD build, 668,024 bytes) sits in the same folder as this page, then reload.<br>
+          Nothing is fetched from the network, so without that file the WebGL scene cannot start - event management and import/export keep working.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right column: the library tree -->
+    <section class="col">
+      <div class="col-scroll">
+        <div class="sec-head">
+          <span class="sec-idx">03</span><span class="sec-title">Libraries</span>
+          <span class="sec-note">library &gt; month &gt; event</span>
+        </div>
+        <div class="lib-toolbar">
+          <button class="btn" id="btnNewLib">+ New library</button>
+          <button class="btn btn-ghost" id="btnExpandAll" title="Expand or collapse everything">Expand all</button>
+        </div>
+        <div class="lib-create" id="libCreate">
+          <input class="input" id="newLibName" placeholder="Library name" maxlength="60">
+          <button class="btn btn-primary" id="btnLibConfirm">OK</button>
+          <button class="btn" id="btnLibCancel">Cancel</button>
+        </div>
+        <div id="libList"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============ Status bar ============ -->
+  <footer class="statusbar">
+    <span id="statusMsg">Ready / data is kept in this browser's localStorage</span>
+    <button class="btn btn-mini undo-btn" id="btnUndo">Undo delete</button>
+    <span id="storageFlag">LOCAL / AUTO-SAVE</span>
+  </footer>
+</div>
+
+<!-- Hidden file input, confirm modal, drop overlay -->
+<input type="file" id="fileInput" accept=".txt,.md,text/plain,text/markdown" style="display:none">
+<div class="modal-mask" id="modalMask">
+  <div class="modal">
+    <h3 id="modalTitle">Confirm</h3>
+    <p id="modalBody"></p>
+    <div class="modal-actions">
+      <button class="btn" id="btnModalCancel">Cancel</button>
+      <button class="btn btn-primary" id="btnModalOk">Confirm</button>
+    </div>
+  </div>
+</div>
+<div class="drop-mask" id="dropMask">Release to import a .txt / .md data file</div>
+
+<script src="./three.min.js"></script>
+<script>
+"use strict";
+/* ==================================================================
+   EVENT / MATRIX v1.0
+   Code sections (kept separate so each one can grow on its own):
+     10 config      20 state and helpers   30 persistence
+     40 data ops    50 render: libraries   60 render: ranking
+     70 three.js    80 import / export     90 event wiring    99 boot
+   ================================================================== */
+
+/* ========== 10 / CONFIG ========== */
+const CONFIG = {
+  STORAGE_KEY   : "event_matrix_v1",
+  SCHEMA_VERSION: 1,
+  FORMAT_ID     : "event-matrix",
+  AXIS_MAX      : 100,          // all three axes are integers 0-100
+  WORLD_SIZE    : 10,           // 0-100 is mapped onto world coordinates 0-10
+  BASIS_DEFAULT : { x:1, y:1, z:1 },
+  IMPORT_MODE   : "replace",    // import policy: replace = whole-state overwrite (use merge for a merge)
+  UNDO_WINDOW_MS: 8000,         // undo window for deleting a single event
+  LIB_COLORS    : ["#5aa9d6","#a08cdb","#d9a05b","#6fc3a6","#d9705f","#8fa9d9","#c58fc0","#9bb56b"]
+};
+
+/* ========== 20 / STATE AND HELPERS ========== */
+const $ = (sel) => document.querySelector(sel);
+const uid = (p) => p + "_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2,8);
+const clampInt = (v, min, max, dflt) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : dflt;
+};
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad2 = (n) => String(n).padStart(2,"0");
+const currentMonth = () => { const d = new Date(); return d.getFullYear() + "-" + pad2(d.getMonth()+1); };
+const validMonth = (m) => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(m||""));
+const monthLabel = (m) => { const p = String(m||"").split("-"); return p.length===2 ? p[0]+" / "+p[1] : String(m); };
+const monthRangeText = (a,b) => a===b ? monthLabel(a) : monthLabel(a)+" to "+monthLabel(b);
+const fmtScore = (v) => (Math.round(v*100)/100).toFixed(2);
+
+// Single source of truth for mutable state
+let state = null;
+let ui = { libs:{}, groups:{} };     // expand/collapse state: persisted but never exported
+let highlightId = null;              // event currently highlighted in 3D
+let lastDeleted = null;              // undo buffer
+let undoTimer = null;
+let modalAction = null;
+
+function defaultLibrary(){ return { id:uid("lib"), name:"Default library", createdAt:new Date().toISOString() }; }
+function blankState(){
+  return {
+    version: CONFIG.SCHEMA_VERSION,
+    basis: { ...CONFIG.BASIS_DEFAULT },
+    libraries: [ defaultLibrary() ],   // one library always exists
+    events: []
+  };
+}
+function openEvents(){ return state.events.filter(e => !e.done); }
+function libById(id){ return state.libraries.find(l => l.id === id); }
+function libColor(id){
+  const i = state.libraries.findIndex(l => l.id === id);
+  return CONFIG.LIB_COLORS[(i < 0 ? 0 : i) % CONFIG.LIB_COLORS.length];
+}
+
+/* ========== 30 / PERSISTENCE ========== */
+let storageOK = true;
+function loadState(){
+  try{
+    const raw = localStorage.getItem(CONFIG.STORAGE_KEY);
+    if(!raw) return blankState();
+    const parsed = JSON.parse(raw);
+    return normalizeState(parsed);
+  }catch(err){
+    console.warn("Could not read local storage, starting from a blank state:", err);
+    return blankState();
+  }
+}
+function saveState(){
+  if(!storageOK) return;
+  try{
+    localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(CONFIG.STORAGE_KEY + "_ui", JSON.stringify(ui));
+  }catch(err){
+    storageOK = false;
+    $("#storageFlag").textContent = "MEMORY ONLY / EXPORT TO KEEP";
+    setStatus("Local storage unavailable - export your data, a refresh will not keep it", "err");
+  }
+}
+function loadUI(){
+  try{
+    const raw = localStorage.getItem(CONFIG.STORAGE_KEY + "_ui");
+    if(raw){ const o = JSON.parse(raw); ui = { libs:o.libs||{}, groups:o.groups||{} }; }
+  }catch(err){ /* a corrupt view state is harmless */ }
+}
+// Normalize every field: used both when loading and when importing, so round trips are lossless
+function normalizeState(p){
+  if(!p || typeof p !== "object") throw new Error("The data is not a valid object");
+  const out = blankState();
+  const now = new Date().toISOString();
+  const libsIn = Array.isArray(p.libraries) ? p.libraries : [];
+  const libs = libsIn.map((l,i) => ({
+    id: String(l?.id || uid("lib")),
+    name: String(l?.name ?? ("Library " + (i+1))).slice(0,60) || ("Library "+(i+1)),
+    createdAt: typeof l?.createdAt === "string" ? l.createdAt : now
+  }));
+  // de-duplicate ids so an import cannot pollute the state
+  const seen = new Set();
+  out.libraries = libs.filter(l => { if(seen.has(l.id)) return false; seen.add(l.id); return true; });
+  if(out.libraries.length === 0) out.libraries = [ defaultLibrary() ];
+
+  const evIn = Array.isArray(p.events) ? p.events : [];
+  out.events = evIn.map((e) => {
+    const start = validMonth(e?.startMonth) ? String(e.startMonth) : currentMonth();
+    let end = validMonth(e?.endMonth) ? String(e.endMonth) : start;
+    if(end < start) end = start;   // an inverted range collapses to a single month
+    return {
+      id: String(e?.id || uid("ev")),
+      libraryId: out.libraries.some(l => l.id === e?.libraryId) ? String(e.libraryId) : out.libraries[0].id,
+      name: String(e?.name ?? "Untitled event").slice(0,120) || "Untitled event",
+      startMonth: start,
+      endMonth: end,
+      costValue: Number.isFinite(Number(e?.costValue)) ? Math.max(0, Number(e.costValue)) : 0,
+      costUnit: ["minutes","hours","days","weeks"].includes(e?.costUnit) ? e.costUnit : "hours",
+      willingness: clampInt(e?.willingness, 0, CONFIG.AXIS_MAX, 0),
+      urgency    : clampInt(e?.urgency,     0, CONFIG.AXIS_MAX, 0),
+      impact     : clampInt(e?.impact,      0, CONFIG.AXIS_MAX, 0),
+      done: Boolean(e?.done),
+      createdAt: typeof e?.createdAt === "string" ? e.createdAt : now
+    };
+  });
+  const b = p.basis || {};
+  out.basis = {
+    x: Number.isFinite(Number(b.x)) ? Number(b.x) : CONFIG.BASIS_DEFAULT.x,
+    y: Number.isFinite(Number(b.y)) ? Number(b.y) : CONFIG.BASIS_DEFAULT.y,
+    z: Number.isFinite(Number(b.z)) ? Number(b.z) : CONFIG.BASIS_DEFAULT.z
+  };
+  out.version = CONFIG.SCHEMA_VERSION;
+  return out;
+}
+
+/* ========== 40 / DATA OPS (kept together so editing and merging can grow here) ========== */
+function addEvent(data){
+  const ev = { id:uid("ev"), createdAt:new Date().toISOString(), done:false, ...data };
+  state.events.push(ev);
+  commit();
+  return ev;
+}
+function deleteEvent(id){
+  const idx = state.events.findIndex(e => e.id === id);
+  if(idx < 0) return;
+  const ev = state.events[idx];
+  state.events.splice(idx,1);
+  if(highlightId === id) highlightId = null;
+  // buffer it so the delete can be undone for a few seconds
+  lastDeleted = { event:ev, index:idx };
+  clearTimeout(undoTimer);
+  $("#btnUndo").classList.add("on");
+  undoTimer = setTimeout(() => { lastDeleted = null; $("#btnUndo").classList.remove("on"); }, CONFIG.UNDO_WINDOW_MS);
+  commit();
+  setStatus("Deleted \""+ev.name+"\" (undo available for 8 seconds)");
+}
+function undoDelete(){
+  if(!lastDeleted) return;
+  state.events.splice(Math.min(lastDeleted.index, state.events.length), 0, lastDeleted.event);
+  lastDeleted = null; clearTimeout(undoTimer);
+  $("#btnUndo").classList.remove("on");
+  commit(); setStatus("Event restored", "ok");
+}
+function toggleDone(id){
+  const ev = state.events.find(e => e.id === id);
+  if(!ev) return;
+  ev.done = !ev.done;
+  commit();
+  setStatus(ev.done ? "\""+ev.name+"\" is done - kept in the library, removed from the 3D view and the ranking" : "\""+ev.name+"\" is open again");
+}
+function addLibrary(name){
+  const n = String(name||"").trim();
+  if(!n){ setStatus("The library name cannot be empty","err"); return false; }
+  const lib = { id:uid("lib"), name:n.slice(0,60), createdAt:new Date().toISOString() };
+  state.libraries.push(lib);
+  ui.libs[lib.id] = true;
+  commit(); setStatus("Created library \""+lib.name+"\"","ok");
+  return true;
+}
+function deleteLibrary(id){
+  const lib = libById(id);
+  if(!lib) return;
+  // Deleting a library deletes its events too (change only this block to move them elsewhere)
+  const n = state.events.filter(e => e.libraryId === id).length;
+  state.libraries = state.libraries.filter(l => l.id !== id);
+  state.events = state.events.filter(e => e.libraryId !== id);
+  delete ui.libs[id];
+  commit();
+  setStatus("Deleted library \""+lib.name+"\" and its "+n+" events (emptying it is fine - a default library is recreated when needed)");
+}
+function ensureLibrary(){
+  if(state.libraries.length === 0){
+    const lib = defaultLibrary(); state.libraries.push(lib); ui.libs[lib.id] = true;
+    setStatus("No libraries left, so \""+lib.name+"\" was recreated");
+  }
+  return state.libraries[0];
+}
+function setBasis(x,y,z){
+  state.basis = { x,y,z };
+  commit();
+}
+// The only commit path: persist, then redraw everything, so no view goes stale
+function commit(){
+  saveState();
+  syncBasisInputs();   // keep the basis inputs in step after import, reset or clear
+  renderStats();
+  renderLibraryOptions();
+  renderLibraries();
+  renderRecommendations();
+  renderLegend();
+  syncScene();
+}
+function setStatus(msg, kind){
+  const el = $("#statusMsg");
+  el.textContent = msg;
+  el.className = kind || "";
+}
+
+/* ========== 50 / RENDER: LIBRARIES (library > start-month group > event) ========== */
+function renderLibraryOptions(){
+  const sel = $("#fLib");
+  const prev = sel.value;
+  sel.innerHTML = state.libraries.length
+    ? state.libraries.map(l => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join("")
+    : `<option value="">(no libraries yet - one is created on submit)</option>`;
+  if(state.libraries.some(l => l.id === prev)) sel.value = prev;
+}
+function renderStats(){
+  $("#statTotal").textContent = state.events.length;
+  $("#statOpen").textContent  = openEvents().length;
+  $("#statLibs").textContent  = state.libraries.length;
+  $("#statPoints").textContent= openEvents().length;
+}
+// One place decides "expand all" vs "collapse all": every library and every month group must be open
+function isAllExpanded(){
+  return state.libraries.length > 0 &&
+         state.libraries.every(l => !!ui.libs[l.id]) &&
+         (state.events.length === 0 ||
+          state.events.every(ev => !!ui.groups[ev.libraryId + "|" + ev.startMonth]));
+}
+function syncExpandAllLabel(){
+  $("#btnExpandAll").textContent = isAllExpanded() ? "Collapse all" : "Expand all";
+}
+function renderLibraries(){
+  const host = $("#libList");
+  if(state.libraries.length === 0){
+    host.innerHTML = `<div class="empty">No libraries yet<br>Click "New library", or just create an event and a default library appears</div>`;
+    return;
+  }
+  host.innerHTML = state.libraries.map(lib => {
+    const evs = state.events.filter(e => e.libraryId === lib.id);
+    const isOpen = !!ui.libs[lib.id];
+    // group by start month, newest first
+    const months = [...new Set(evs.map(e => e.startMonth))].sort().reverse();
+    const groups = months.map(m => {
+      const list = evs.filter(e => e.startMonth === m).sort((a,b) => (a.createdAt||"").localeCompare(b.createdAt||""));
+      const key = lib.id + "|" + m;
+      const gOpen = !!ui.groups[key];
+      return `<div class="group ${gOpen?"open":""}" data-group="${esc(key)}">
+        <div class="group-head" data-toggle="group" data-key="${esc(key)}">
+          <span class="caret">&#9654;</span>
+          <span class="group-label">${esc(monthLabel(m))}</span>
+          <span class="lib-count">${list.length} items</span>
+        </div>
+        <div class="group-items">
+          ${list.length ? list.map(e => eventRowHTML(e)).join("") : `<div class="empty" style="margin:6px 12px;padding:10px">Nothing in this month</div>`}
+        </div>
+      </div>`;
+    }).join("");
+    const color = libColor(lib.id);
+    return `<div class="lib ${isOpen?"open":""}" data-lib="${esc(lib.id)}">
+      <div class="lib-head" data-toggle="lib" data-key="${esc(lib.id)}">
+        <span class="caret">&#9654;</span>
+        <i style="width:6px;height:6px;border-radius:50%;background:${color};flex:0 0 6px"></i>
+        <span class="lib-name">${esc(lib.name)}</span>
+        <span class="lib-count">${evs.length} items / ${months.length} months</span>
+        <button class="btn-icon" data-del-lib="${esc(lib.id)}" title="Delete this library">&times;</button>
+      </div>
+      <div class="lib-body">${groups || `<div class="empty" style="margin:10px;padding:14px">This library is empty</div>`}</div>
+    </div>`;
+  }).join("");
+  syncExpandAllLabel();
+}
+function eventRowHTML(e){
+  const vec = `X ${e.urgency} / Y ${e.willingness} / Z ${e.impact}`;
+  const meta = `${monthRangeText(e.startMonth,e.endMonth)} / ${e.costValue} ${e.costUnit}`;
+  return `<div class="ev ${e.done?"done":""}" data-ev="${esc(e.id)}">
+    <input type="checkbox" class="ev-check" ${e.done?"checked":""} data-toggle-done="${esc(e.id)}" title="Mark done or open" aria-label="Done state">
+    <div class="ev-main">
+      <span class="ev-name" title="${esc(e.name)}">${esc(e.name)}</span>
+      <span class="ev-meta">${esc(meta)}</span>
+    </div>
+    <span class="ev-vec">${esc(vec)}</span>
+    <button class="btn-icon" data-del-ev="${esc(e.id)}" title="Delete event">&times;</button>
+  </div>`;
+}
+
+/* ========== 60 / RENDER: SMART RANKING ========== */
+// Cross product: v x b = (vy*bz - vz*by, vz*bx - vx*bz, vx*by - vy*bx)
+function crossProduct(v, b){
+  return {
+    x: v.y*b.z - v.z*b.y,
+    y: v.z*b.x - v.x*b.z,
+    z: v.x*b.y - v.y*b.x
+  };
+}
+function scoreOf(ev){
+  const v = { x:ev.urgency, y:ev.willingness, z:ev.impact };
+  const c = crossProduct(v, state.basis);
+  return Math.sqrt(c.x*c.x + c.y*c.y + c.z*c.z);
+}
+function rankedOpenEvents(){
+  return openEvents()
+    .map(e => ({ ev:e, score:scoreOf(e) }))
+    .sort((a,b) => (b.score - a.score) || a.ev.name.localeCompare(b.ev.name,"en"));
+}
+function renderRecommendations(){
+  const host = $("#recList");
+  const rows = rankedOpenEvents();
+  $("#recNote").textContent = rows.length + " open";
+  if(rows.length === 0){
+    host.innerHTML = `<div class="empty">No open events<br>Create one and it appears here, ranked by | v &times; b |</div>`;
+    return;
+  }
+  const max = Math.max(...rows.map(r => r.score), 1e-9);
+  host.innerHTML = rows.map((r,i) => {
+    const e = r.ev, lib = libById(e.libraryId);
+    const w = Math.max(2, Math.round(r.score / max * 100));
+    return `<div class="rec ${highlightId===e.id?"active":""}" data-rec="${esc(e.id)}" title="Click to highlight it in the 3D view">
+      <div class="rec-rank">${pad2(i+1)}</div>
+      <div class="rec-body">
+        <span class="rec-name">${esc(e.name)}</span>
+        <span class="rec-sub">${esc(lib?lib.name:"-")} / (${e.urgency}, ${e.willingness}, ${e.impact})</span>
+        <div class="rec-bar"><i style="width:${w}%"></i></div>
+      </div>
+      <div class="rec-score">${fmtScore(r.score)}<small>SCORE</small></div>
+    </div>`;
+  }).join("");
+}
+function renderLegend(){
+  const host = $("#legend");
+  host.innerHTML = state.libraries.map(l =>
+    `<span><i style="background:${libColor(l.id)}"></i>${esc(l.name)}</span>`).join("");
+}
+
+/* ========== 70 / THREE.JS SCENE ========== */
+/* Coordinate convention (important - re-check before changing):
+   Logical right-handed frame: x=urgency, y=willingness, z=impact (vertical), so x cross y = z.
+   Three.js treats Y as up. To keep z vertical and the frame right-handed, map
+       logical (x, y, z)  ->  world (X, Y, Z) = (x, z, -y)
+   Check: X cross (-Z) = -(X cross Z) = -(-Y) = +Y, matching z -> +Y; no mirroring occurs. */
+const V = {                       // 3D object container shared with other sections
+  ready:false, renderer:null, scene:null, camera:null,
+  pointsGroup:null, pickables:[], glows:[],
+  orbit:{ theta:Math.PI*0.72, phi:Math.PI*0.34, radius:26, target:null },
+  animId:0
+};
+function toWorld(ev){
+  const s = CONFIG.WORLD_SIZE / CONFIG.AXIS_MAX;
+  return new THREE.Vector3(ev.urgency*s, ev.impact*s, -ev.willingness*s);
+}
+function makeTextSprite(text, color, w, h){
+  const c = document.createElement("canvas");
+  c.width = 512; c.height = 128;
+  const ctx = c.getContext("2d");
+  ctx.font = '600 34px "Segoe UI","Microsoft YaHei",sans-serif';
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillStyle = color;
+  ctx.fillText(text, 256, 64, 480);
+  const tex = new THREE.CanvasTexture(c);
+  if(THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map:tex, transparent:true, depthTest:false, depthWrite:false }));
+  sp.scale.set(w||2.6, h||0.65, 1);
+  return sp;
+}
+function buildAxes(){
+  const S = CONFIG.WORLD_SIZE, scene = V.scene;
+  const axisColor = { x:0xd9705f, y:0x5aa9d6, z:0xa08cdb };
+  // Ground grid (GridHelper lies in the XZ plane, which matches the logical x-y plane)
+  const grid = new THREE.GridHelper(S, 10, 0x39404b, 0x1c2028);
+  grid.position.set(S/2, 0, -S/2);
+  grid.material.transparent = true; grid.material.opacity = 0.75;
+  scene.add(grid);
+  // 10x10x10 wireframe box, delimiting the 0-100 value space
+  const box = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(S,S,S)),
+    new THREE.LineBasicMaterial({ color:0x2b303a, transparent:true, opacity:0.55 })
+  );
+  box.position.set(S/2, S/2, -S/2);
+  scene.add(box);
+  // Three axes with arrows and end labels
+  const axes = [
+    { dir:new THREE.Vector3(1,0,0),  color:axisColor.x, label:"X / urgency", pos:new THREE.Vector3(S+1.7,0,0),       tick:new THREE.Vector3(1,0,0) },
+    { dir:new THREE.Vector3(0,0,-1), color:axisColor.y, label:"Y / willingness", pos:new THREE.Vector3(0,0,-S-1.9),     tick:new THREE.Vector3(0,0,-1) },
+    { dir:new THREE.Vector3(0,1,0),  color:axisColor.z, label:"Z / impact",     pos:new THREE.Vector3(0,S+1.1,0),      tick:new THREE.Vector3(0,1,0) }
+  ];
+  axes.forEach(a => {
+    const arrow = new THREE.ArrowHelper(a.dir, new THREE.Vector3(0,0,0), S+0.35, a.color, 0.42, 0.22);
+    arrow.line.material.transparent = true; arrow.line.material.opacity = 0.9;
+    scene.add(arrow);
+    const sp = makeTextSprite(a.label, "#c8cdd6", 3.1, 0.78);
+    sp.position.copy(a.pos);
+    scene.add(sp);
+    // short tick marks at 25 / 50 / 75
+    for(const t of [25,50,75]){
+      const p = a.tick.clone().multiplyScalar(t/100*S);
+      const perp = a.dir.x ? new THREE.Vector3(0,0,1) : (a.dir.z ? new THREE.Vector3(1,0,0) : new THREE.Vector3(0,0,1));
+      const g = new THREE.BufferGeometry().setFromPoints([
+        p.clone().addScaledVector(perp,-0.09), p.clone().addScaledVector(perp,0.09)
+      ]);
+      scene.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color:a.color, transparent:true, opacity:0.55 })));
+    }
+  });
+  // origin and 100 end labels
+  const zero = makeTextSprite("0", "#7b828e", 0.9, 0.45); zero.position.set(-0.35,-0.35,0.25); scene.add(zero);
+  [ [new THREE.Vector3(S,0,0.5),"100"], [new THREE.Vector3(0,0,-S-0.55),"100"], [new THREE.Vector3(0.55,S,0),"100"] ]
+    .forEach(([p,t]) => { const s = makeTextSprite(t,"#7b828e",1.0,0.45); s.position.copy(p); scene.add(s); });
+}
+function initScene(){
+  if(typeof THREE === "undefined"){
+    $("#viewError").classList.add("on");
+    setStatus("three.min.js not loaded: the 3D view is unavailable, everything else still works", "err");
+    return;
+  }
+  const host = $("#canvasHost");
+  try{
+    V.renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true, powerPreference:"high-performance" });
+  }catch(err){
+    $("#viewError").classList.add("on");
+    $("#viewError .box p").textContent = "WebGL failed to start: " + err.message + ". Check hardware acceleration in your browser.";
+    setStatus("WebGL failed to start", "err");
+    return;
+  }
+  V.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  V.renderer.setClearColor(0x000000, 0);
+  host.appendChild(V.renderer.domElement);
+
+  V.scene = new THREE.Scene();
+  V.camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500);
+  V.orbit.target = new THREE.Vector3(CONFIG.WORLD_SIZE/2, CONFIG.WORLD_SIZE/2, -CONFIG.WORLD_SIZE/2);
+  V.orbit.theta = Math.PI*0.72; V.orbit.phi = Math.PI*0.34; V.orbit.radius = 26;
+  buildAxes();
+  V.pointsGroup = new THREE.Group();
+  V.scene.add(V.pointsGroup);
+  V.ready = true;
+
+  resizeScene();
+  updateCamera();
+  bindOrbit(host);
+  if(window.ResizeObserver){
+    new ResizeObserver(resizeScene).observe(host);
+  }else{
+    window.addEventListener("resize", resizeScene);
+  }
+  animate();
+}
+function resizeScene(){
+  if(!V.ready) return;
+  const host = $("#canvasHost");
+  const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight);
+  V.renderer.setSize(w,h,false);
+  V.camera.aspect = w/h;
+  V.camera.updateProjectionMatrix();
+}
+function updateCamera(){
+  const o = V.orbit, t = o.target;
+  const sp = Math.sin(o.phi), cp = Math.cos(o.phi);
+  V.camera.position.set(
+    t.x + o.radius*sp*Math.cos(o.theta),
+    t.y + o.radius*cp,
+    t.z + o.radius*sp*Math.sin(o.theta)
+  );
+  V.camera.lookAt(t);
+}
+function animate(){
+  V.animId = requestAnimationFrame(animate);
+  // Pulsing halo on the highlighted point (visual only, no data change)
+  if(V.ready){
+    const t = performance.now()*0.002;
+    V.glows.forEach(g => { if(g.userData.isHighlight) g.scale.setScalar(1 + 0.18*Math.sin(t)); });
+    V.renderer.render(V.scene, V.camera);
+  }
+}
+// Hand-rolled orbit control: examples/js/OrbitControls no longer ships an UMD build at r159
+function bindOrbit(host){
+  let dragging = false, px = 0, py = 0, moved = false;
+  const canvas = V.renderer.domElement;
+  const down = (x,y) => { dragging = true; moved = false; px = x; py = y; host.classList.add("dragging"); };
+  const move = (x,y) => {
+    if(!dragging){
+      hoverPick(x,y);
+      return;
+    }
+    const dx = x-px, dy = y-py; px = x; py = y;
+    if(Math.abs(dx)+Math.abs(dy) > 2) moved = true;
+    V.orbit.theta -= dx*0.006;
+    V.orbit.phi = Math.min(Math.PI-0.08, Math.max(0.08, V.orbit.phi - dy*0.006));
+    updateCamera();
+    hideTip();
+  };
+  const up = () => { dragging = false; host.classList.remove("dragging"); };
+  canvas.addEventListener("mousedown", e => down(e.clientX,e.clientY));
+  window.addEventListener("mousemove", e => move(e.clientX,e.clientY));
+  window.addEventListener("mouseup", () => up());
+  canvas.addEventListener("wheel", e => {
+    e.preventDefault();
+    V.orbit.radius = Math.min(80, Math.max(8, V.orbit.radius * (1 + e.deltaY*0.0012)));
+    updateCamera();
+  }, { passive:false });
+  // Clicking empty space clears the highlight; clicking a point sets it
+  canvas.addEventListener("click", e => {
+    if(moved) return;
+    const picked = pickAt(e.clientX,e.clientY);
+    highlightId = picked ? picked.userData.eventId : null;
+    renderRecommendations(); syncScene();
+  });
+  // touch support
+  let touchPrev = null;
+  canvas.addEventListener("touchstart", e => {
+    if(e.touches.length===1){ const t=e.touches[0]; down(t.clientX,t.clientY); touchPrev=t; }
+  }, { passive:true });
+  canvas.addEventListener("touchmove", e => {
+    if(e.touches.length===1 && touchPrev){ const t=e.touches[0]; move(t.clientX,t.clientY); touchPrev=t; }
+  }, { passive:true });
+  canvas.addEventListener("touchend", () => { up(); touchPrev=null; }, { passive:true });
+}
+function pickAt(clientX, clientY){
+  if(!V.ready || V.pickables.length===0) return null;
+  const host = $("#canvasHost"), r = host.getBoundingClientRect();
+  const mouse = new THREE.Vector2(
+    ((clientX-r.left)/r.width)*2-1,
+    -((clientY-r.top)/r.height)*2+1
+  );
+  const ray = new THREE.Raycaster();
+  ray.params.Points.threshold = 0.2;
+  const hits = ray.intersectObjects(V.pickables, false);
+  return hits.length ? hits[0].object : null;
+}
+function hoverPick(x,y){
+  // Skip picking when the pointer is outside the canvas (a global mousemove would also fire over the side columns)
+  const r0 = $("#canvasHost").getBoundingClientRect();
+  if(x < r0.left || x > r0.right || y < r0.top || y > r0.bottom){ hideTip(); return; }
+  const obj = pickAt(x,y);
+  if(!obj){ hideTip(); return; }
+  const e = state.events.find(v => v.id === obj.userData.eventId);
+  if(!e){ hideTip(); return; }
+  const tip = $("#hudTip"), host = $("#canvasHost"), r = host.getBoundingClientRect();
+  tip.innerHTML = `<b>${esc(e.name)}</b>
+    <span class="k">LIBRARY</span> ${esc((libById(e.libraryId)||{}).name||"-")}<br>
+    <span class="k">X</span> ${e.urgency} &nbsp; <span class="k">Y</span> ${e.willingness} &nbsp; <span class="k">Z</span> ${e.impact}<br>
+    <span class="k">SCORE |v&times;b|</span> ${fmtScore(scoreOf(e))}<br>
+    <span class="k">RANGE</span> ${esc(monthRangeText(e.startMonth,e.endMonth))} / ${e.costValue} ${e.costUnit}`;
+  tip.style.display = "block";
+  const tx = Math.min(x-r.left+14, r.width - tip.offsetWidth - 10);
+  const ty = Math.min(y-r.top+14, r.height - tip.offsetHeight - 10);
+  tip.style.left = Math.max(8,tx)+"px";
+  tip.style.top  = Math.max(8,ty)+"px";
+}
+function hideTip(){ $("#hudTip").style.display = "none"; }
+
+// Rebuild the points after a data change: only open events are drawn
+function syncScene(){
+  if(!V.ready) return;
+  // Dispose the old geometry and textures so repeated rebuilds do not leak GPU memory
+  V.pointsGroup.traverse(o => {
+    if(o.geometry) o.geometry.dispose();
+    if(o.material){ if(o.material.map) o.material.map.dispose(); o.material.dispose(); }
+  });
+  V.pointsGroup.clear();
+  V.pickables = []; V.glows = [];
+
+  openEvents().forEach(ev => {
+    const p = toWorld(ev);
+    const color = new THREE.Color(libColor(ev.libraryId));
+    const isHi = highlightId === ev.id;
+    const base = isHi ? 0.20 : 0.13;
+
+    // core sphere
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(base, 18, 14),
+      new THREE.MeshBasicMaterial({ color:color, transparent:true, opacity:isHi?1:0.92 })
+    );
+    mesh.position.copy(p);
+    mesh.userData.eventId = ev.id;
+    V.pointsGroup.add(mesh);
+    V.pickables.push(mesh);
+
+    // outer halo
+    const glow = new THREE.Mesh(
+      new THREE.SphereGeometry(base*2.4, 14, 10),
+      new THREE.MeshBasicMaterial({ color:color, transparent:true, opacity:isHi?0.28:0.11, depthWrite:false })
+    );
+    glow.position.copy(p);
+    glow.userData.isHighlight = isHi;
+    glow.raycast = () => {};   // never picked
+    V.pointsGroup.add(glow);
+    V.glows.push(glow);
+
+    // dashed drop line to the floor, which makes the depth readable
+    const g = new THREE.BufferGeometry().setFromPoints([p, new THREE.Vector3(p.x,0,p.z)]);
+    const line = new THREE.Line(g, new THREE.LineDashedMaterial({
+      color:color, dashSize:0.18, gapSize:0.14, transparent:true, opacity:isHi?0.75:0.3
+    }));
+    line.computeLineDistances();
+    line.raycast = () => {};
+    V.pointsGroup.add(line);
+
+    // the highlighted point shows its name
+    if(isHi){
+      const label = makeTextSprite(ev.name.slice(0,14), "#eef0f4", 3.0, 0.75);
+      label.position.set(p.x, p.y+0.55, p.z);
+      V.pointsGroup.add(label);
+    }
+  });
+}
+
+/* ========== 80 / IMPORT AND EXPORT (txt = JSON; md = JSON fence plus a readable table) ========== */
+function buildPayload(){
+  return {
+    format: CONFIG.FORMAT_ID,
+    version: CONFIG.SCHEMA_VERSION,
+    exportedAt: new Date().toISOString(),
+    basis: { ...state.basis },
+    libraries: state.libraries.map(l => ({...l})),
+    events: state.events.map(e => ({...e}))
+  };
+}
+const mdCell = (s) => String(s ?? "").replace(/\|/g,"\\|").replace(/[\r\n]+/g," ");
+function buildMarkdown(p){
+  const json = JSON.stringify(p, null, 2);
+  const libName = new Map(p.libraries.map(l => [l.id, l.name]));
+  const rows = p.events.map(e => {
+    const v = { x:e.urgency, y:e.willingness, z:e.impact };
+    const c = crossProduct(v, p.basis);
+    const score = Math.sqrt(c.x*c.x+c.y*c.y+c.z*c.z);
+    return `| ${mdCell(e.name)} | ${mdCell(libName.get(e.libraryId)||"-")} | ${mdCell(monthRangeText(e.startMonth,e.endMonth))} | ${e.costValue} ${e.costUnit} | ${e.willingness} | ${e.urgency} | ${e.impact} | ${e.done?"done":"open"} | ${fmtScore(score)} |`;
+  }).join("\n");
+  return [
+    "# EVENT / MATRIX data export",
+    "",
+    `> Exported at: ${p.exportedAt}  `,
+    `> Format: \`${p.format}\` / version v${p.version}  `,
+    `> ${p.events.length} events / ${p.libraries.length} libraries / basis b=(${p.basis.x}, ${p.basis.y}, ${p.basis.z})`,
+    "",
+    "## Machine-readable data (the import uses this block - do not edit it by hand)",
+    "",
+    "```json",
+    json,
+    "```",
+    "",
+    "## Event list (for reading)",
+    "",
+    "| Event | Library | Month range | Effort | Will Y | Urg X | Impact Z | State | Score |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    rows || "| (no events) | - | - | - | - | - | - | - | - |",
+    "",
+    "## Libraries",
+    "",
+    ...p.libraries.map(l => `- ${mdCell(l.name)} - \`${l.id}\``),
+    ""
+  ].join("\n");
+}
+function download(filename, text, mime){
+  const blob = new Blob([text], { type:(mime||"text/plain")+";charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function stamp(){
+  const d = new Date();
+  return d.getFullYear()+pad2(d.getMonth()+1)+pad2(d.getDate())+"_"+pad2(d.getHours())+pad2(d.getMinutes());
+}
+function exportAs(kind){
+  const p = buildPayload();
+  const base = "event-matrix_" + stamp();
+  if(kind === "txt"){
+    download(base+".txt", JSON.stringify(p,null,2), "text/plain");
+    setStatus("Exported "+base+".txt (structured JSON, imports back losslessly)","ok");
+  }else{
+    download(base+".md", buildMarkdown(p), "text/markdown");
+    setStatus("Exported "+base+".md (JSON fence plus a readable table)","ok");
+  }
+}
+// Pull the data out of the text: prefer the md JSON fence, fall back to the whole file
+function parseImportText(text){
+  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  let obj = null, err = null;
+  const candidates = fence ? [fence[1], text] : [text];
+  for(const c of candidates){
+    try{ obj = JSON.parse(c.trim()); break; }catch(e){ err = e; }
+  }
+  if(!obj) throw new Error("No valid JSON block found: " + (err?err.message:"unknown error"));
+  if(obj.format && obj.format !== CONFIG.FORMAT_ID) throw new Error("Format marker mismatch ("+obj.format+"), this file was not exported here");
+  if(!Array.isArray(obj.events) || !Array.isArray(obj.libraries)) throw new Error("The events / libraries arrays are missing");
+  return obj;
+}
+function importText(text, filename){
+  let obj;
+  try{ obj = parseImportText(text); }
+  catch(e){ setStatus("Import failed: "+e.message, "err"); return; }
+  const next = normalizeState(obj);
+  if(CONFIG.IMPORT_MODE === "replace"){
+    state = next;
+    ui = { libs:{}, groups:{} };
+    // Expand everything after an import so the result can be checked at a glance
+    state.libraries.forEach(l => ui.libs[l.id] = true);
+    state.events.forEach(ev => ui.groups[ev.libraryId+"|"+ev.startMonth] = true);
+    highlightId = null;
+    commit();
+    setStatus("Imported ("+esc(filename||"file")+"): "+next.events.length+" events / "+next.libraries.length+" libraries, replacing the current data","ok");
+  }
+  // Set IMPORT_MODE to merge and add the merge branch here
+}
+function readFile(file){
+  if(!file) return;
+  if(file.size > 12*1024*1024){ setStatus("The file is larger than 12 MB and was rejected","err"); return; }
+  const reader = new FileReader();
+  reader.onload = () => importText(String(reader.result), file.name);
+  reader.onerror = () => setStatus("Could not read the file","err");
+  reader.readAsText(file, "utf-8");
+}
+
+/* ========== 90 / EVENT WIRING ========== */
+function confirmModal(title, body, action){
+  $("#modalTitle").textContent = title;
+  $("#modalBody").innerHTML = body;
+  modalAction = action;
+  $("#modalMask").classList.add("on");
+}
+function closeModal(){ $("#modalMask").classList.remove("on"); modalAction = null; }
+function syncBasisInputs(){
+  $("#bX").value = state.basis.x; $("#bY").value = state.basis.y; $("#bZ").value = state.basis.z;
+}
+// Two-way binding between a slider and its number box
+function bindSlider(rangeId, numId){
+  const r = $("#"+rangeId), n = $("#"+numId);
+  r.addEventListener("input", () => { n.value = r.value; });
+  n.addEventListener("input", () => {
+    const v = clampInt(n.value, 0, CONFIG.AXIS_MAX, 0);
+    r.value = v;
+  });
+  n.addEventListener("blur", () => { n.value = clampInt(n.value,0,CONFIG.AXIS_MAX,0); r.value = n.value; });
+}
+function bindEvents(){
+  // form submit
+  $("#eventForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = $("#fName").value.trim();
+    if(!name){ setStatus("The event name cannot be empty","err"); return; }
+    let start = $("#fStart").value || currentMonth();
+    let end   = $("#fEnd").value   || start;
+    if(end < start){ setStatus("The end month cannot precede the start month","err"); return; }
+    ensureLibrary();
+    const libId = state.libraries.some(l => l.id === $("#fLib").value) ? $("#fLib").value : state.libraries[0].id;
+    const cost = Number($("#fCost").value);
+    const ev = addEvent({
+      libraryId: libId, name: name,
+      startMonth: start, endMonth: end,
+      costValue: Number.isFinite(cost) ? Math.max(0,cost) : 0,
+      costUnit: $("#fUnit").value,
+      willingness: clampInt($("#nWilling").value,0,CONFIG.AXIS_MAX,0),
+      urgency    : clampInt($("#nUrgency").value,0,CONFIG.AXIS_MAX,0),
+      impact     : clampInt($("#nImpact").value,0,CONFIG.AXIS_MAX,0)
+    });
+    ui.libs[libId] = true;
+    ui.groups[libId+"|"+start] = true;
+    $("#fName").value = "";
+    commit();
+    setStatus("Created \""+ev.name+"\" in "+esc((libById(libId)||{}).name)+" / "+monthLabel(start)+" at ("+ev.urgency+", "+ev.willingness+", "+ev.impact+")","ok");
+  });
+  bindSlider("fUrgency","nUrgency");
+  bindSlider("fWilling","nWilling");
+  bindSlider("fImpact","nImpact");
+
+  // Libraries: expand, tick, delete (delegated, so a redraw needs no rebinding)
+  $("#libList").addEventListener("click", (e) => {
+    const t = e.target;
+    const delLib = t.closest("[data-del-lib]");
+    if(delLib){
+      e.stopPropagation();
+      const id = delLib.dataset.delLib, lib = libById(id);
+      const n = state.events.filter(v => v.libraryId===id).length;
+      confirmModal("Delete library", "This deletes <b>"+esc(lib?lib.name:"")+"</b> and its <b>"+n+"</b> events.<br>It cannot be undone - export a backup first.", () => deleteLibrary(id));
+      return;
+    }
+    const delEv = t.closest("[data-del-ev]");
+    if(delEv){ deleteEvent(delEv.dataset.delEv); return; }
+    const done = t.closest("[data-toggle-done]");
+    if(done){ toggleDone(done.dataset.toggleDone); return; }
+    const toggle = t.closest("[data-toggle]");
+    if(toggle){
+      const key = toggle.dataset.key, kind = toggle.dataset.toggle;
+      if(kind === "lib") ui.libs[key] = !ui.libs[key];
+      else ui.groups[key] = !ui.groups[key];
+      saveState(); renderLibraries();
+    }
+  });
+
+  // new library
+  $("#btnNewLib").addEventListener("click", () => {
+    $("#libCreate").classList.add("on"); $("#newLibName").focus();
+  });
+  $("#btnLibCancel").addEventListener("click", () => { $("#libCreate").classList.remove("on"); $("#newLibName").value=""; });
+  $("#btnLibConfirm").addEventListener("click", () => {
+    if(addLibrary($("#newLibName").value)){
+      $("#newLibName").value=""; $("#libCreate").classList.remove("on");
+    }
+  });
+  $("#newLibName").addEventListener("keydown", e => {
+    if(e.key==="Enter"){ e.preventDefault(); $("#btnLibConfirm").click(); }
+    if(e.key==="Escape") $("#btnLibCancel").click();
+  });
+  $("#btnExpandAll").addEventListener("click", () => {
+    const target = !isAllExpanded();
+    state.libraries.forEach(l => { ui.libs[l.id] = target; });
+    state.events.forEach(ev => { ui.groups[ev.libraryId+"|"+ev.startMonth] = target; });
+    saveState(); renderLibraries();
+  });
+
+  // ranked item -> highlight its 3D point
+  $("#recList").addEventListener("click", e => {
+    const rec = e.target.closest("[data-rec]");
+    if(!rec) return;
+    highlightId = (highlightId === rec.dataset.rec) ? null : rec.dataset.rec;
+    renderRecommendations(); syncScene();
+  });
+  // the basis vector applies as you type
+  ["bX","bY","bZ"].forEach(id => $("#"+id).addEventListener("input", () => {
+    const x = Number($("#bX").value), y = Number($("#bY").value), z = Number($("#bZ").value);
+    if([x,y,z].some(v => !Number.isFinite(v))){ setStatus("Every basis component must be a number","err"); return; }
+    state.basis = {x,y,z};
+    saveState(); renderRecommendations();
+    setStatus("Basis updated to ("+x+", "+y+", "+z+") - the ranking was recomputed");
+  }));
+  $("#btnBasisReset").addEventListener("click", () => {
+    setBasis(1,1,1); syncBasisInputs();
+    setStatus("Basis reset to (1, 1, 1)","ok");
+  });
+
+  // import and export
+  $("#btnImport").addEventListener("click", () => $("#fileInput").click());
+  $("#fileInput").addEventListener("change", e => { readFile(e.target.files[0]); e.target.value = ""; });
+  $("#btnExportTxt").addEventListener("click", () => exportAs("txt"));
+  $("#btnExportMd").addEventListener("click", () => exportAs("md"));
+  // drop a file anywhere on the page
+  let dragDepth = 0;
+  window.addEventListener("dragenter", e => { e.preventDefault(); dragDepth++; $("#dropMask").classList.add("on"); });
+  window.addEventListener("dragover", e => e.preventDefault());
+  window.addEventListener("dragleave", e => { e.preventDefault(); if(--dragDepth<=0){ dragDepth=0; $("#dropMask").classList.remove("on"); } });
+  window.addEventListener("drop", e => {
+    e.preventDefault(); dragDepth=0; $("#dropMask").classList.remove("on");
+    if(e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]);
+  });
+
+  // undo, reset, sample data, modal
+  $("#btnUndo").addEventListener("click", undoDelete);
+  $("#btnReset").addEventListener("click", () => {
+    confirmModal("Erase all data", "This deletes the <b>"+state.events.length+"</b> events and <b>"+state.libraries.length+"</b> libraries stored here and returns to a blank state.<br>Export a backup first - it cannot be undone.", () => {
+      state = blankState(); ui = {libs:{},groups:{}}; ui.libs[state.libraries[0].id]=true;
+      highlightId=null; syncBasisInputs(); commit();
+      setStatus("All data erased","ok");
+    });
+  });
+  $("#btnLoadDemo").addEventListener("click", () => {
+    const lib = ensureLibrary();
+    const m = currentMonth();
+    const demos = [
+      { name:"Final reliability report", urgency:92, willingness:35, impact:88, costValue:6,  costUnit:"hours" },
+      { name:"Sort and archive photos",  urgency:18, willingness:90, impact:22, costValue:1.5,costUnit:"hours" },
+      { name:"Course project defence prep", urgency:75, willingness:62, impact:80, costValue:3, costUnit:"days" },
+      { name:"Update lab firmware",      urgency:40, willingness:48, impact:45, costValue:2,  costUnit:"hours" },
+      { name:"Book a health check",      urgency:30, willingness:20, impact:60, costValue:30, costUnit:"minutes" }
+    ];
+    demos.forEach(d => state.events.push({
+      id:uid("ev"), libraryId:lib.id, startMonth:m, endMonth:m,
+      costUnit:"hours", done:false, createdAt:new Date().toISOString(), ...d
+    }));
+    ui.libs[lib.id]=true; ui.groups[lib.id+"|"+m]=true;
+    commit(); setStatus("Loaded 5 sample events (delete them one by one, or use Reset)","ok");
+  });
+  $("#btnModalCancel").addEventListener("click", closeModal);
+  $("#btnModalOk").addEventListener("click", () => { const a=modalAction; closeModal(); if(a) a(); });
+  $("#modalMask").addEventListener("click", e => { if(e.target.id==="modalMask") closeModal(); });
+  window.addEventListener("keydown", e => {
+    if(e.key==="Escape"){ closeModal(); hideTip(); highlightId=null; renderRecommendations(); syncScene(); }
+  });
+}
+
+/* ========== 99 / BOOT ========== */
+function init(){
+  // Probe localStorage first: some browsers disable it on file://
+  try{
+    localStorage.setItem("__em_probe__","1"); localStorage.removeItem("__em_probe__");
+  }catch(err){
+    storageOK = false; $("#storageFlag").textContent = "MEMORY ONLY / EXPORT TO KEEP";
+  }
+  loadUI();
+  state = loadState();
+  // open the first library by default
+  if(state.libraries.length && Object.keys(ui.libs).length===0) ui.libs[state.libraries[0].id] = true;
+  $("#fStart").value = currentMonth();
+  $("#fEnd").value = currentMonth();
+  syncBasisInputs();
+  bindEvents();
+  initScene();     // everything else still initialises when Three.js is missing
+  commit();
+  setStatus(storageOK ? "Ready / data is kept in this browser's localStorage - export a backup now and then" : "Ready / local storage unavailable, use export to keep your data", storageOK?"":"err");
+}
+init();
+</script>
+</body>
+</html>
