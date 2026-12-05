@@ -1,0 +1,2926 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=5">
+<meta name="color-scheme" content="dark light">
+<meta name="robots" content="noindex,nofollow">
+<title>Event Planner / Liquid Glass</title>
+<style>
+/* =========================================================
+   1. Design tokens / theme
+   ========================================================= */
+:root{
+  color-scheme: dark;
+
+  /* Liquid-glass knobs, written to documentElement.style by the appearance panel */
+  --fill:.14;              /* glass fill opacity, 0-1 */
+  --blur:22px;             /* backdrop blur radius */
+  --sat:155%;              /* backdrop saturation boost */
+  --hue:210;               /* tint hue, 0-360 */
+  --tintR:0;               /* tint strength, 0-1 */
+  --radius:22px;           /* container corner radius */
+  --edge:1;                /* edge highlight strength, 0-1 */
+  --glass-fill-color:255,255,255;
+
+  --bg-1:#070a11;
+  --bg-2:#0d1424;
+  --text:#eef2f8;
+  --text-dim:#9aa7bd;
+  --text-mute:#69758c;
+  --line:rgba(255,255,255,.10);
+  --line-strong:rgba(255,255,255,.22);
+  --surface:rgba(255,255,255,.045);
+  --surface-2:rgba(255,255,255,.075);
+
+  --accent:#7fb2ff;
+  --accent-soft:rgba(127,178,255,.18);
+  --ok:#4fd6a0;
+  --warn:#ffb45e;
+  --danger:#ff7a7a;
+
+  --sp:8px;
+  --fs:15px;
+  --ease:cubic-bezier(.22,.85,.24,1);
+
+  --safe-b:env(safe-area-inset-bottom,0px);
+  --safe-t:env(safe-area-inset-top,0px);
+}
+
+[data-theme="light"]{
+  color-scheme: light;
+  --glass-fill-color:255,255,255;
+  --bg-1:#e6ebf5;
+  --bg-2:#f7f9fd;
+  --text:#131a26;
+  --text-dim:#39445a;
+  --text-mute:#5d6a7d;
+  --line:rgba(15,25,45,.10);
+  --line-strong:rgba(15,25,45,.20);
+  --surface:rgba(255,255,255,.42);
+  --surface-2:rgba(255,255,255,.62);
+  --accent:#2f6fe4;
+  --accent-soft:rgba(47,111,228,.12);
+  --ok:#0f9e6c;
+  --warn:#b06f12;
+  --danger:#c93b3b;
+}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{
+  min-height:100dvh;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","SF Pro Text","PingFang SC",
+              "Hiragino Sans GB","Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;
+  font-size:var(--fs);
+  line-height:1.5;
+  color:var(--text);
+  background:var(--bg-1);
+  overflow-x:hidden;
+  padding-top:var(--safe-t);
+}
+
+/* Background: base gradient + soft light blobs + fine grid + film grain.
+   Everything is composed statically: no rAF loop, zero repaint at rest. */
+.bg-orbs{
+  position:fixed;inset:0;z-index:-2;overflow:hidden;pointer-events:none;
+  background:linear-gradient(165deg,var(--bg-1),var(--bg-2));
+}
+/* Fine grid: gives the backdrop-filter blur a reference, otherwise glass smears into a flat swatch */
+.bg-orbs::before{
+  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background-image:
+    linear-gradient(rgba(255,255,255,.030) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,.030) 1px,transparent 1px);
+  background-size:46px 46px;
+  mask-image:radial-gradient(ellipse 90% 70% at 50% 30%,#000 20%,transparent 100%);
+  -webkit-mask-image:radial-gradient(ellipse 90% 70% at 50% 30%,#000 20%,transparent 100%);
+}
+[data-theme="light"] .bg-orbs::before{
+  background-image:
+    linear-gradient(rgba(20,40,80,.045) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(20,40,80,.045) 1px,transparent 1px);
+}
+/* Film grain: one SVG bitmap, cached by the browser, no extra cost */
+.bg-orbs::after{
+  content:"";position:absolute;inset:0;z-index:2;pointer-events:none;opacity:.5;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.16'/%3E%3C/svg%3E");
+  background-size:180px 180px;
+  mix-blend-mode:overlay;
+}
+.bg-orbs i{position:absolute;border-radius:50%;display:block;will-change:transform}
+.bg-orbs .o1{width:34vmax;height:34vmax;left:-8vmax;top:-10vmax;
+  background:radial-gradient(circle at 50% 50%,rgba(58,110,255,.34) 0%,rgba(58,110,255,0) 68%)}
+.bg-orbs .o2{width:30vmax;height:30vmax;right:-8vmax;top:-4vmax;
+  background:radial-gradient(circle at 50% 50%,rgba(160,74,255,.26) 0%,rgba(160,74,255,0) 68%)}
+.bg-orbs .o3{width:36vmax;height:36vmax;right:4vmax;bottom:-14vmax;
+  background:radial-gradient(circle at 50% 50%,rgba(0,210,192,.21) 0%,rgba(0,210,192,0) 68%)}
+.bg-orbs .o4{width:26vmax;height:26vmax;left:-4vmax;bottom:-10vmax;
+  background:radial-gradient(circle at 50% 50%,rgba(255,77,150,.18) 0%,rgba(255,77,150,0) 68%)}
+[data-theme="light"] .bg-orbs .o1{background:radial-gradient(circle at 50% 50%,rgba(90,140,255,.30) 0%,rgba(90,140,255,0) 68%)}
+[data-theme="light"] .bg-orbs .o2{background:radial-gradient(circle at 50% 50%,rgba(170,110,255,.24) 0%,rgba(170,110,255,0) 68%)}
+[data-theme="light"] .bg-orbs .o3{background:radial-gradient(circle at 50% 50%,rgba(40,205,190,.22) 0%,rgba(40,205,190,0) 68%)}
+[data-theme="light"] .bg-orbs .o4{background:radial-gradient(circle at 50% 50%,rgba(255,110,170,.18) 0%,rgba(255,110,170,0) 68%)}
+
+body.bg-motion .bg-orbs i{animation:orbDrift 46s var(--ease) infinite alternate}
+.bg-orbs .o2{animation-delay:-11s}
+.bg-orbs .o3{animation-delay:-23s}
+.bg-orbs .o4{animation-delay:-34s}
+@keyframes orbDrift{
+  from{transform:translate3d(0,0,0) scale(1)}
+  to  {transform:translate3d(4vmax,-3vmax,0) scale(1.12)}
+}
+
+/* =========================================================
+   2. Liquid glass base
+   ========================================================= */
+.glass{
+  position:relative;
+  border-radius:var(--radius);
+  background-color:rgba(var(--glass-fill-color),var(--fill));
+  background-image:
+    linear-gradient(135deg,
+      hsl(var(--hue) 92% 72% / calc(var(--tintR) * .50)) 0%,
+      hsl(calc(var(--hue) + 48) 92% 66% / calc(var(--tintR) * .22)) 46%,
+      hsl(var(--hue) 92% 58% / calc(var(--tintR) * .10)) 100%);
+  -webkit-backdrop-filter:blur(var(--blur)) saturate(var(--sat)) brightness(1.02);
+  backdrop-filter:blur(var(--blur)) saturate(var(--sat)) brightness(1.02);
+  border:1px solid rgba(255,255,255,.055);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.13),
+    inset 0 -1px 0 rgba(255,255,255,.05),
+    0 14px 34px -12px rgba(0,0,0,.55),
+    0 2px 8px rgba(0,0,0,.16);
+}
+[data-theme="light"] .glass{
+  /* On the light theme glass needs more white coverage, or it loses depth on a pale background */
+  background-color:rgba(255,255,255,calc(.30 + var(--fill) * 1.6));
+  border-color:rgba(255,255,255,.85);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,1),
+    inset 0 -1px 0 rgba(255,255,255,.5),
+    0 12px 30px -12px rgba(25,45,85,.26),
+    0 2px 6px rgba(25,45,85,.07);
+}
+/* refraction edge: a 1px gradient stroke */
+.glass::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  padding:1px;
+  background:linear-gradient(150deg,
+    rgba(255,255,255,.62) 0%,rgba(255,255,255,.09) 34%,
+    rgba(255,255,255,.02) 58%,rgba(255,255,255,.34) 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  mask-composite:exclude;
+  opacity:var(--edge);
+}
+[data-theme="light"] .glass::before{
+  background:linear-gradient(150deg,
+    rgba(255,255,255,1) 0%,rgba(255,255,255,.5) 34%,
+    rgba(255,255,255,.15) 58%,rgba(255,255,255,.85) 100%);
+}
+/* top highlight strip */
+.glass::after{
+  content:"";position:absolute;left:9%;right:9%;top:0;height:1px;border-radius:2px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.8),transparent);
+  opacity:var(--edge);
+}
+
+/* =========================================================
+   3. Skeleton layout
+   ========================================================= */
+.wrap{
+  max-width:1080px;margin:0 auto;
+  min-height:100dvh;
+  padding:10px 16px calc(150px + var(--safe-b));
+}
+
+.topbar{
+  position:sticky;top:8px;z-index:30;
+  display:flex;align-items:center;gap:12px;
+  padding:10px 14px;margin-bottom:16px;
+}
+.brand{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.brand .logo{
+  width:30px;height:30px;border-radius:10px;flex:none;
+  background:linear-gradient(140deg,var(--accent),#a78bff 60%,#43e0c8);
+  box-shadow:0 4px 14px -4px var(--accent-soft), inset 0 1px 0 rgba(255,255,255,.6);
+  position:relative;
+}
+.brand .logo::after{
+  content:"";position:absolute;inset:9px;border-radius:3px;
+  border:1.5px solid rgba(255,255,255,.9);border-top-color:transparent;border-right-color:transparent;
+}
+.brand h1{margin:0;font-size:16px;font-weight:650;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand .sub{font-size:11px;color:var(--text-mute);letter-spacing:.4px}
+
+.acts{display:flex;align-items:center;gap:6px;flex:none}
+
+/* generic button */
+button{font-family:inherit;font-size:inherit;color:inherit;cursor:pointer;border:none;background:none;padding:0}
+.icon-btn{
+  width:36px;height:36px;border-radius:12px;display:grid;place-items:center;
+  background:var(--surface);border:1px solid var(--line);color:var(--text-dim);
+  transition:background .18s var(--ease),color .18s var(--ease),transform .12s var(--ease);
+}
+.icon-btn:hover{background:var(--surface-2);color:var(--text)}
+.icon-btn:active{transform:scale(.94)}
+.icon-btn svg{width:18px;height:18px;display:block}
+
+.chip{
+  height:32px;padding:0 12px;border-radius:11px;display:inline-flex;align-items:center;gap:6px;
+  background:var(--surface);border:1px solid var(--line);color:var(--text-dim);
+  font-size:13px;font-weight:550;white-space:nowrap;
+  transition:background .18s var(--ease),color .18s var(--ease),border-color .18s var(--ease);
+}
+.chip:hover{background:var(--surface-2);color:var(--text)}
+.chip .dot{width:7px;height:7px;border-radius:50%;background:var(--text-mute);transition:background .2s var(--ease),box-shadow .2s}
+.chip[aria-pressed="true"]{color:var(--text);border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
+.chip[aria-pressed="true"] .dot{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+[data-theme="light"] .chip[aria-pressed="true"]{background:rgba(255,255,255,.92);color:#0b6b4a}
+
+.btn{
+  height:40px;padding:0 18px;border-radius:14px;font-size:14px;font-weight:600;
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  transition:transform .12s var(--ease),background .18s var(--ease),box-shadow .18s;
+}
+.btn:active{transform:scale(.96)}
+.btn.primary{background:linear-gradient(140deg,var(--accent),#8f7bff);color:#08101f;box-shadow:0 8px 22px -10px var(--accent)}
+.btn.ghost{background:var(--surface);border:1px solid var(--line);color:var(--text-dim)}
+.btn.ghost:hover{background:var(--surface-2);color:var(--text)}
+.btn.danger{background:rgba(255,122,122,.14);color:var(--danger);border:1px solid rgba(255,122,122,.3)}
+
+/* =========================================================
+   4. Plan card
+   ========================================================= */
+.plan{
+  padding:4px;margin-bottom:14px;
+  transition:box-shadow .3s var(--ease);
+}
+.plan-head{
+  display:flex;align-items:center;gap:10px;padding:12px 12px 12px 14px;border-radius:calc(var(--radius) - 4px);
+  cursor:pointer;user-select:none;
+  transition:background .2s var(--ease);
+}
+.plan-head:hover{background:var(--surface)}
+.plan-head .chev{
+  width:16px;height:16px;color:var(--text-mute);flex:none;
+  align-self:flex-start;margin-top:4px;
+  transition:transform .26s var(--ease);
+}
+.plan.is-collapsed .plan-head .chev{transform:rotate(0)}
+.plan:not(.is-collapsed) .plan-head .chev{transform:rotate(90deg)}
+.plan-title{flex:1;min-width:0}
+.plan-title h2{margin:0;font-size:15.5px;font-weight:640;letter-spacing:.15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plan-title .meta{font-size:11.5px;color:var(--text-mute);margin-top:2px;display:flex;gap:8px;flex-wrap:wrap}
+.plan-title .meta b{font-weight:600;color:var(--text-dim)}
+.plan-acts{display:flex;gap:2px;flex:none;opacity:.72;transition:opacity .18s}
+.plan-head:hover .plan-acts{opacity:1}
+.plan-acts .icon-btn{width:30px;height:30px;border-radius:9px;background:transparent;border-color:transparent}
+.plan-acts .icon-btn:hover{background:var(--surface-2);border-color:var(--line)}
+
+.plan-body{
+  display:grid;grid-template-rows:1fr;
+  transition:grid-template-rows .32s var(--ease),opacity .24s var(--ease);
+}
+.plan-body>.plan-inner{overflow:hidden;min-height:0}
+.plan.is-collapsed .plan-body{grid-template-rows:0fr;opacity:0}
+
+/* year-month grouping */
+.ym{border-top:1px solid var(--line);}
+.ym:first-child{border-top:none}
+.ym-head{
+  display:flex;align-items:center;gap:8px;padding:10px 14px;cursor:pointer;user-select:none;
+  font-size:12.5px;color:var(--text-dim);font-weight:600;letter-spacing:.3px;
+  transition:background .18s var(--ease);
+}
+.ym-head:hover{background:var(--surface)}
+.ym-head .chev{width:13px;height:13px;color:var(--text-mute);transition:transform .24s var(--ease)}
+.ym.is-collapsed .ym-head .chev{transform:rotate(0)}
+.ym:not(.is-collapsed) .ym-head .chev{transform:rotate(90deg)}
+.ym-head .count{margin-left:auto;font-weight:500;color:var(--text-mute);font-size:11.5px}
+.ym-body{display:grid;grid-template-rows:1fr;transition:grid-template-rows .28s var(--ease)}
+.ym-body>div{overflow:hidden;min-height:0}
+.ym.is-collapsed .ym-body{grid-template-rows:0fr}
+.ym-list{padding:2px 8px 10px}
+
+/* event row */
+.ev{
+  display:flex;align-items:flex-start;gap:10px;
+  padding:9px 8px 9px 6px;border-radius:12px;
+  transition:background .16s var(--ease),opacity .2s;
+  position:relative;
+}
+.ev:hover{background:var(--surface)}
+.ev.is-done .ev-title{text-decoration:line-through;text-decoration-thickness:1.5px;color:var(--text-dim)}
+.ev.is-done{opacity:.78}
+
+.chk{
+  width:22px;height:22px;flex:none;border-radius:50%;margin-top:1px;
+  border:1.6px solid var(--line-strong);display:grid;place-items:center;
+  transition:border-color .18s var(--ease),background .18s var(--ease),transform .14s var(--ease);
+}
+.chk:hover{border-color:var(--ok)}
+.chk:active{transform:scale(.9)}
+.chk::after{
+  content:"";width:5px;height:10px;margin-bottom:2px;
+  border:solid #04140d;border-width:0 2px 2px 0;
+  transform:rotate(45deg) scale(0);transform-origin:center;
+  transition:transform .18s var(--ease);
+}
+.ev.is-done .chk{background:var(--ok);border-color:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 18%,transparent)}
+.ev.is-done .chk::after{transform:rotate(45deg) scale(1)}
+
+.ev-main{flex:1;min-width:0}
+.ev-title{font-size:14.5px;font-weight:520;line-height:1.42;word-break:break-word}
+.ev-meta{
+  display:flex;flex-wrap:wrap;gap:4px 9px;margin-top:4px;
+  font-size:11.5px;color:var(--text-mute);
+}
+.ev-meta .tag{
+  padding:1px 7px;border-radius:6px;background:var(--accent-soft);color:var(--accent);
+  font-weight:600;font-size:10.5px;letter-spacing:.2px;
+}
+.ev-meta .em{color:var(--text-dim);font-variant-numeric:tabular-nums}
+.ev-meta .em.hl{color:var(--ok)}
+.ev-meta .em.no{color:var(--warn)}
+
+.ev-del{
+  width:30px;height:30px;flex:none;border-radius:9px;display:grid;place-items:center;
+  color:var(--text-mute);opacity:.62;
+  transition:opacity .16s,background .16s,color .16s;
+}
+.ev:hover .ev-del{opacity:1}
+.ev-del:hover{background:rgba(255,122,122,.16);color:var(--danger)}
+.ev-del svg{width:14px;height:14px}
+
+/* empty state */
+.empty{
+  text-align:center;padding:36px 18px;color:var(--text-mute);font-size:13.5px;
+  border-radius:var(--radius);border:1px dashed var(--line);
+}
+.empty .big{font-size:15px;color:var(--text-dim);margin-bottom:6px;font-weight:600}
+.empty .btn{margin-top:14px}
+
+.add-plan{
+  width:100%;height:52px;border-radius:var(--radius);display:flex;align-items:center;justify-content:center;gap:8px;
+  color:var(--text-dim);font-size:14px;font-weight:600;
+  border:1px dashed var(--line-strong);background:transparent;
+  transition:background .2s var(--ease),color .2s,border-color .2s;
+}
+.add-plan:hover{background:var(--surface);color:var(--text);border-color:var(--accent)}
+.add-plan svg{width:16px;height:16px}
+
+/* =========================================================
+   5. Statistics view
+   ========================================================= */
+.stat-card{padding:16px 16px 18px;margin-bottom:14px}
+.stat-card h3{
+  margin:0 0 14px;font-size:13px;font-weight:650;color:var(--text-dim);
+  letter-spacing:.6px;display:flex;align-items:center;gap:8px;
+}
+.stat-card h3 .idx{
+  width:19px;height:19px;border-radius:6px;display:grid;place-items:center;flex:none;
+  background:var(--accent-soft);color:var(--accent);font-size:11px;font-weight:700;letter-spacing:0;
+}
+
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.chips .chip{height:28px;font-size:12px;padding:0 10px;border-radius:9px}
+.chips .chip.on{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 50%,transparent);color:var(--accent)}
+
+.pie-wrap{display:flex;gap:18px;align-items:center;flex-wrap:wrap;justify-content:center}
+.pie{width:min(230px,46vw);flex:none;aspect-ratio:1/1;position:relative}
+.pie svg{width:100%;height:100%;display:block;overflow:visible}
+.pie .center{
+  position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none;
+}
+.pie .center .v{font-size:20px;font-weight:700;letter-spacing:-.3px;font-variant-numeric:tabular-nums}
+.pie .center .k{font-size:10.5px;color:var(--text-mute);margin-top:1px}
+
+.legend{flex:1;min-width:180px;max-width:430px;display:flex;flex-direction:column;gap:2px;padding-right:2px}
+.legend .li{
+  display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:9px;font-size:12.5px;
+  transition:background .16s var(--ease);
+}
+.legend .li:hover{background:var(--surface)}
+.legend .sw{width:9px;height:9px;border-radius:3px;flex:none}
+.legend .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-dim)}
+.legend .vl{font-variant-numeric:tabular-nums;color:var(--text-mute);font-size:11.5px;white-space:nowrap;margin-right:10px}
+.legend .pc{font-variant-numeric:tabular-nums;font-weight:650;font-size:12px;min-width:48px;text-align:right;flex:none}
+
+/* progress bar */
+.prog{padding:13px 14px;border-radius:14px;background:var(--surface);margin-bottom:9px;border:1px solid var(--line)}
+.prog:last-child{margin-bottom:0}
+.prog-top{display:flex;align-items:baseline;gap:8px;margin-bottom:9px}
+.prog-top .nm{font-size:13.5px;font-weight:620;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prog-top .hrs{font-size:11.5px;color:var(--text-mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.prog-track{
+  position:relative;height:9px;border-radius:6px;background:rgba(128,128,128,.18);overflow:visible;
+  margin:15px 0 11px;
+}
+.prog-fill{
+  position:absolute;left:0;top:0;bottom:0;border-radius:6px;
+  background:linear-gradient(90deg,var(--accent),#a48bff 70%,var(--ok));
+  box-shadow:0 0 12px -2px var(--accent);
+  transition:width .5s var(--ease);
+}
+/* Tick labels float above the track; the 15px margin reserves room for them */
+.prog-tick{
+  position:absolute;top:-4px;bottom:-4px;width:2px;border-radius:2px;
+  background:rgba(255,255,255,.55);box-shadow:0 0 0 1px rgba(0,0,0,.2);
+}
+.prog-tick::after{
+  content:attr(data-l);position:absolute;left:50%;transform:translateX(-50%);top:-13px;
+  font-size:10px;line-height:1;color:var(--text-dim);white-space:nowrap;font-weight:560;
+  text-shadow:0 1px 3px rgba(0,0,0,.55);
+}
+[data-theme="light"] .prog-tick::after{text-shadow:0 1px 2px rgba(255,255,255,.9)}
+.ms-row{display:flex;gap:8px;flex-wrap:wrap}
+.ms{
+  display:inline-flex;align-items:center;gap:5px;padding:5px 9px 5px 7px;border-radius:10px;
+  background:rgba(128,128,128,.10);border:1px solid var(--line);font-size:11.5px;
+}
+.ms.done{border-color:color-mix(in srgb,var(--ok) 45%,transparent);background:color-mix(in srgb,var(--ok) 12%,transparent)}
+.ms input[type="checkbox"]{width:15px;height:15px;margin:0;accent-color:var(--ok);cursor:pointer;flex:none}
+/* Target value and name are inline-editable: a faint dashed underline hints at the click */
+.ms .mini{
+  background:transparent;border:none;border-bottom:1px dashed var(--line-strong);color:var(--text-dim);
+  font:inherit;font-size:11.5px;padding:1px 2px 0;text-align:center;border-radius:3px 3px 0 0;
+  transition:border-color .16s,background .16s,color .16s;
+}
+.ms .mini:hover{border-bottom-color:var(--accent);color:var(--text)}
+.ms .mini:focus{outline:none;border-bottom-color:var(--accent);background:rgba(128,128,128,.16);color:var(--text)}
+.ms .mini.txt{width:5.2em}
+.ms .mini.num{width:4.2em;font-variant-numeric:tabular-nums;text-align:right}
+.ms .u{color:var(--text-mute);font-size:10.5px}
+.ms.done .mini{color:var(--text-mute);border-bottom-color:transparent}
+.ms.done .mini:hover{border-bottom-color:var(--accent);color:var(--text)}
+
+.stat-empty{text-align:center;padding:30px 16px;color:var(--text-mute);font-size:13px}
+.stat-empty .btn{margin-top:12px}
+
+/* =========================================================
+   6. Bottom dock
+   ========================================================= */
+.dock{
+  position:fixed;left:50%;transform:translateX(-50%);
+  bottom:calc(14px + var(--safe-b));z-index:40;
+  display:flex;align-items:center;gap:4px;padding:6px;
+  border-radius:22px;
+}
+.dock button{
+  height:42px;padding:0 16px;border-radius:16px;font-size:13px;font-weight:600;color:var(--text-dim);
+  display:flex;align-items:center;gap:6px;
+  transition:background .2s var(--ease),color .2s var(--ease);
+}
+.dock button:hover{background:var(--surface-2);color:var(--text)}
+.dock button.on{background:var(--accent-soft);color:var(--accent)}
+.dock .fab{
+  width:46px;height:46px;padding:0;border-radius:16px;
+  background:linear-gradient(140deg,var(--accent),#8f7bff);color:#08101f;
+  box-shadow:0 10px 26px -10px var(--accent);
+  display:grid;place-items:center;
+}
+.dock .fab svg{width:20px;height:20px}
+.dock .fab:hover{color:#08101f;filter:brightness(1.06)}
+.dock .sep{width:1px;height:22px;background:var(--line);margin:0 3px}
+
+/* =========================================================
+   7. Dialogs
+   ========================================================= */
+dialog{
+  border:none;padding:0;margin:auto;background:transparent;color:inherit;
+  max-width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 40px);
+  width:100%;
+}
+dialog::backdrop{background:rgba(3,6,12,.74);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
+[data-theme="light"] dialog::backdrop{background:rgba(18,30,52,.46)}
+dialog[open]{animation:dlgIn .26s var(--ease)}
+@keyframes dlgIn{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+
+.dlg-card{
+  display:flex;flex-direction:column;max-height:calc(100dvh - 40px);
+  border-radius:calc(var(--radius) + 4px);overflow:hidden;
+}
+.dlg-head{
+  display:flex;align-items:center;gap:10px;padding:15px 14px 13px 18px;flex:none;
+  border-bottom:1px solid var(--line);
+}
+.dlg-head h2{margin:0;font-size:15.5px;font-weight:650;flex:1}
+.dlg-body{overflow-y:auto;overscroll-behavior:contain;padding:16px 18px;flex:1;min-height:0}
+.dlg-foot{
+  display:flex;gap:9px;padding:12px 14px;flex:none;border-top:1px solid var(--line);
+  background:rgba(128,128,128,.05);
+}
+.dlg-foot .btn{flex:1}
+
+.field{display:block;margin-bottom:13px}
+.field>span{display:block;font-size:11.5px;color:var(--text-dim);margin-bottom:5px;letter-spacing:.3px;font-weight:560}
+.field input,.field select{
+  width:100%;height:42px;padding:0 12px;border-radius:12px;
+  background:rgba(0,0,0,.20);border:1px solid var(--line-strong);color:var(--text);
+  font-family:inherit;font-size:14px;outline:none;
+  transition:border-color .18s var(--ease),background .18s var(--ease),box-shadow .18s;
+  -webkit-appearance:none;appearance:none;
+}
+[data-theme="light"] .field input,[data-theme="light"] .field select{
+  background:rgba(255,255,255,.78);border-color:rgba(15,25,45,.16);
+}
+.field select{
+  background-image:linear-gradient(45deg,transparent 49%,var(--text-mute) 50%),
+                   linear-gradient(-45deg,transparent 49%,var(--text-mute) 50%);
+  background-size:5px 5px,5px 5px;background-position:calc(100% - 17px) 19px,calc(100% - 12px) 19px;
+  background-repeat:no-repeat;padding-right:34px;
+}
+.field input:focus,.field select:focus{border-color:var(--accent);background:var(--surface-2);box-shadow:0 0 0 3px var(--accent-soft)}
+.field input::placeholder{color:var(--text-mute)}
+.field input[type="date"],.field input[type="month"]{min-height:42px}
+.field input[type="date"]::-webkit-calendar-picker-indicator,
+.field input[type="month"]::-webkit-calendar-picker-indicator{filter:invert(.75);opacity:.6;cursor:pointer}
+[data-theme="light"] .field input[type="date"]::-webkit-calendar-picker-indicator,
+[data-theme="light"] .field input[type="month"]::-webkit-calendar-picker-indicator{filter:none;opacity:.55}
+
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+/* number + unit as one group: the unit sits in a fixed narrow column, leaving no half row blank */
+.row-unit{display:grid;grid-template-columns:1fr 122px;gap:11px}
+@media (max-width:520px){
+  .row2{grid-template-columns:1fr;gap:0}
+  .row-unit{grid-template-columns:1fr 100px;gap:8px}
+}
+@media (max-width:380px){
+  .row-unit{grid-template-columns:1fr 88px;gap:6px}
+}
+
+.sect-title{
+  font-size:11.5px;font-weight:650;color:var(--text-mute);letter-spacing:.6px;
+  margin:20px 0 10px;padding-top:14px;border-top:1px solid var(--line);
+  display:flex;align-items:center;gap:8px;
+}
+.sect-title .hint{margin-left:auto;font-weight:450;letter-spacing:0;font-size:10.5px}
+
+/* time log */
+.log-item{
+  display:grid;grid-template-columns:1fr 74px 1fr 30px;gap:7px;align-items:center;
+  margin-bottom:7px;
+}
+.log-item input{
+  height:34px;padding:0 9px;border-radius:9px;background:var(--surface);
+  border:1px solid var(--line);color:var(--text);font:inherit;font-size:12.5px;outline:none;
+  min-width:0;
+}
+.log-item input:focus{border-color:var(--accent)}
+.log-item .del{width:30px;height:34px;border-radius:9px;display:grid;place-items:center;color:var(--text-mute)}
+.log-item .del:hover{background:rgba(255,122,122,.14);color:var(--danger)}
+.log-item .del svg{width:13px;height:13px}
+@media (max-width:520px){
+  .log-item{grid-template-columns:1fr 62px 1fr 30px;gap:5px}
+}
+.log-sum{
+  font-size:11.5px;color:var(--text-mute);margin-top:9px;padding:7px 10px;
+  border-radius:9px;background:var(--surface);display:flex;align-items:center;gap:6px;
+}
+.log-sum b{color:var(--text);font-variant-numeric:tabular-nums}
+.add-row{
+  display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 11px;border-radius:9px;
+  background:var(--surface);border:1px solid var(--line);color:var(--text-dim);font-size:12px;font-weight:550;
+  transition:background .16s,color .16s;
+}
+.add-row:hover{background:var(--surface-2);color:var(--text)}
+.add-row svg{width:12px;height:12px}
+
+/* appearance panel */
+.slider-row{display:flex;align-items:center;gap:11px;margin-bottom:15px}
+.slider-row label{font-size:12.5px;color:var(--text-dim);width:96px;flex:none}
+.slider-row output{
+  font-size:11.5px;color:var(--text-mute);width:58px;text-align:right;flex:none;
+  font-variant-numeric:tabular-nums;
+}
+input[type="range"]{
+  -webkit-appearance:none;appearance:none;flex:1;height:22px;background:transparent;cursor:pointer;min-width:0;
+}
+input[type="range"]::-webkit-slider-runnable-track{
+  height:5px;border-radius:3px;
+  background:linear-gradient(90deg,var(--accent) var(--p,50%),rgba(128,128,128,.25) var(--p,50%));
+}
+input[type="range"]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:17px;height:17px;border-radius:50%;margin-top:-6px;
+  background:#fff;border:1px solid rgba(0,0,0,.12);box-shadow:0 2px 7px rgba(0,0,0,.35);
+}
+input[type="range"]::-moz-range-track{height:5px;border-radius:3px;background:rgba(128,128,128,.25)}
+input[type="range"]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:none;box-shadow:0 2px 7px rgba(0,0,0,.35)}
+
+.preset-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:16px}
+.preset{
+  padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);
+  text-align:left;font-size:12.5px;color:var(--text-dim);font-weight:550;
+  transition:background .16s,border-color .16s,color .16s;
+}
+.preset:hover{background:var(--surface-2);color:var(--text);border-color:var(--line-strong)}
+.preset small{display:block;font-size:10.5px;color:var(--text-mute);font-weight:400;margin-top:2px}
+
+.switch-row{
+  display:flex;align-items:center;gap:12px;padding:11px 0;
+}
+.switch-row .lbl{flex:1;font-size:13px;color:var(--text-dim)}
+.switch-row .lbl small{display:block;font-size:11px;color:var(--text-mute);margin-top:1px;font-weight:400}
+.switch{
+  width:46px;height:27px;border-radius:14px;background:rgba(128,128,128,.28);position:relative;flex:none;
+  transition:background .22s var(--ease);
+}
+.switch::after{
+  content:"";position:absolute;left:3px;top:3px;width:21px;height:21px;border-radius:50%;
+  background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.28);
+  transition:transform .22s var(--ease);
+}
+.switch[aria-checked="true"]{background:var(--ok)}
+.switch[aria-checked="true"]::after{transform:translateX(19px)}
+
+/* import / export */
+.io-list{display:flex;flex-direction:column;gap:9px}
+.io-item{
+  display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:14px;
+  background:var(--surface);border:1px solid var(--line);text-align:left;
+  transition:background .16s,border-color .16s;
+}
+.io-item:hover{background:var(--surface-2);border-color:var(--line-strong)}
+.io-item .nm{flex:1}
+.io-item .nm b{display:block;font-size:13.5px;font-weight:600}
+.io-item .nm small{display:block;font-size:11px;color:var(--text-mute);margin-top:2px;line-height:1.45}
+.io-item .go{font-size:11.5px;color:var(--accent);font-weight:600;flex:none}
+.dropzone{
+  margin-top:14px;padding:22px 16px;border-radius:14px;border:1.5px dashed var(--line-strong);
+  text-align:center;font-size:12.5px;color:var(--text-mute);cursor:pointer;
+  transition:border-color .18s,background .18s;
+}
+.dropzone:hover,.dropzone.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+textarea.import-area{
+  width:100%;min-height:120px;margin-top:12px;padding:11px 12px;border-radius:12px;
+  background:var(--surface);border:1px solid var(--line);color:var(--text);
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.55;
+  outline:none;resize:vertical;
+}
+textarea.import-area:focus{border-color:var(--accent)}
+
+/* Toast */
+#toastWrap{
+  position:fixed;left:50%;transform:translateX(-50%);
+  bottom:calc(84px + var(--safe-b));z-index:90;
+  display:flex;flex-direction:column-reverse;gap:8px;align-items:center;pointer-events:none;
+  width:min(420px,calc(100vw - 28px));
+}
+.toast{
+  pointer-events:auto;display:flex;align-items:center;gap:11px;
+  padding:11px 15px;border-radius:14px;font-size:13px;
+  background:rgba(22,28,40,.92);color:#eef2f8;
+  border:1px solid rgba(255,255,255,.12);
+  box-shadow:0 16px 40px -12px rgba(0,0,0,.7);
+  -webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);
+  animation:toastIn .26s var(--ease);
+  max-width:100%;
+}
+[data-theme="light"] .toast{background:rgba(255,255,255,.95);color:#131a26;border-color:rgba(0,0,0,.08)}
+.toast.out{animation:toastOut .2s var(--ease) forwards}
+.toast .undo{
+  margin-left:auto;font-weight:650;color:#7fb2ff;font-size:12.5px;padding:3px 8px;border-radius:7px;flex:none;
+}
+.toast .undo:hover{background:rgba(127,178,255,.16)}
+@keyframes toastIn{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes toastOut{to{opacity:0;transform:translateY(6px) scale(.97)}}
+
+/* view switching */
+.view[hidden]{display:none}
+
+/* =========================================================
+   8. Responsive
+   ========================================================= */
+@media (max-width:760px){
+  :root{--fs:14.5px;--radius:20px}
+  .wrap{padding:8px 12px calc(158px + var(--safe-b))}
+  .topbar{top:6px;padding:9px 11px;gap:8px;border-radius:18px}
+  .brand h1{font-size:15px}
+  .brand .sub{display:none}
+  .brand .logo{width:27px;height:27px;border-radius:9px}
+  .chip{height:30px;padding:0 10px;font-size:12px}
+  .icon-btn{width:33px;height:33px;border-radius:10px}
+  .plan-head{padding:11px 8px 11px 11px;gap:7px}
+  .plan-title h2{font-size:14.5px}
+  .ev{padding:8px 6px;gap:8px}
+  .ev-title{font-size:14px}
+  .ev-del{opacity:.85;width:28px;height:28px}
+  .ym-head{padding:9px 11px}
+  .ym-list{padding:2px 5px 8px}
+  .stat-card{padding:14px 13px 16px}
+  .pie{width:min(200px,52vw)}
+  .pie-wrap{gap:14px}
+  .dock{width:calc(100vw - 24px);max-width:420px;justify-content:space-between;padding:5px;border-radius:20px}
+  .dock button{flex:1;justify-content:center;padding:0 8px;height:44px;font-size:12.5px}
+  .dock .sep{display:none}
+  .dock .fab{flex:none;width:48px;height:48px}
+  dialog{
+    max-width:none;max-height:none;width:100%;margin:0;
+    position:fixed;inset:auto 0 0 0;
+  }
+  dialog[open]{animation:sheetIn .3s var(--ease)}
+  @keyframes sheetIn{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
+  .dlg-card{
+    border-radius:calc(var(--radius) + 6px) calc(var(--radius) + 6px) 0 0;
+    max-height:92dvh;padding-bottom:var(--safe-b);
+  }
+  .dlg-body{padding:14px 15px}
+  .dlg-head{padding:14px 12px 12px 15px}
+  .dlg-head::before{
+    content:"";position:absolute;left:50%;transform:translateX(-50%);top:7px;
+    width:38px;height:4px;border-radius:3px;background:rgba(128,128,128,.4);
+  }
+  .dlg-head{padding-top:18px}
+  .slider-row label{width:78px;font-size:12px}
+  .slider-row output{width:50px;font-size:11px}
+  .preset-grid{grid-template-columns:1fr}
+  .row2{gap:9px}
+}
+@media (max-width:400px){
+  .row2{grid-template-columns:1fr}
+}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+}
+
+/* scrollbar */
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(128,128,128,.3);border-radius:5px;border:2px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:rgba(128,128,128,.5);background-clip:content-box}
+</style>
+</head>
+<body>
+
+<!-- icon set -->
+<svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true">
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h8M17 7h3M4 12h3M12 12h8M4 17h9M18 17h2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="14.5" cy="7" r="2.1" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9.5" cy="12" r="2.1" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="15.5" cy="17" r="2.1" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M8 4.5v15M8 19.5l-3.2-3.2M8 19.5l3.2-3.2M16 19.5v-15M16 4.5l-3.2 3.2M16 4.5l3.2 3.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6.5 7l.8 12.2A1.8 1.8 0 009.1 21h5.8a1.8 1.8 0 001.8-1.8L17.5 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.5 2.5 0 10-3.5-3.5L4.5 16.5 4 20z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+</svg>
+
+<div class="bg-orbs" aria-hidden="true"><i class="o1"></i><i class="o2"></i><i class="o3"></i><i class="o4"></i></div>
+
+<div class="wrap">
+  <header class="topbar glass">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"></div>
+      <div>
+        <h1>Event Planner</h1>
+        <div class="sub">Liquid Glass / local storage</div>
+      </div>
+    </div>
+    <div class="acts">
+      <button class="chip" id="btnStats" aria-pressed="true" title="Toggle time statistics"><span class="dot"></span><span id="statsText">Stats on</span></button>
+      <button class="icon-btn" id="btnSettings" title="Appearance" aria-label="Appearance"><svg><use href="#i-sliders"/></svg></button>
+      <button class="icon-btn" id="btnIO" title="Import / export" aria-label="Import and export"><svg><use href="#i-swap"/></svg></button>
+    </div>
+  </header>
+
+  <main>
+    <section class="view" id="viewPlans">
+      <div id="planList"></div>
+      <button class="add-plan" id="btnAddPlan"><svg><use href="#i-plus"/></svg>New plan</button>
+    </section>
+
+    <section class="view" id="viewStats" hidden>
+      <div id="statsRoot"></div>
+    </section>
+  </main>
+</div>
+
+<nav class="dock glass">
+  <button data-act="view" data-view="plans" id="tabPlans">Plans</button>
+  <div class="sep"></div>
+  <button class="fab" data-act="add-event" title="New event" aria-label="New event"><svg><use href="#i-plus"/></svg></button>
+  <div class="sep"></div>
+  <button data-act="view" data-view="stats" id="tabStats">Stats</button>
+</nav>
+
+<!-- event dialog -->
+<dialog id="dlgEvent">
+  <form class="glass dlg-card" id="frmEvent" novalidate>
+    <div class="dlg-head">
+      <h2 id="dlgEventTitle">New event</h2>
+      <button type="button" class="icon-btn" data-act="close-dlg"><svg><use href="#i-x"/></svg></button>
+    </div>
+    <div class="dlg-body">
+      <label class="field"><span>Event name</span>
+        <input name="name" maxlength="80" placeholder="e.g. Calculus, first pass" autocomplete="off"></label>
+
+      <div class="row2">
+        <label class="field"><span>Plan</span><select name="planId"></select></label>
+        <label class="field"><span>Year / month</span><input name="ym" type="month"></label>
+      </div>
+
+      <div class="row2">
+        <label class="field"><span>Start date (optional)</span><input name="dateStart" type="date"></label>
+        <label class="field"><span>End date (optional)</span><input name="dateEnd" type="date"></label>
+      </div>
+
+      <div class="row-unit">
+        <label class="field"><span>Estimated</span><input name="estValue" type="number" min="0" step="0.5" value="1" inputmode="decimal"></label>
+        <label class="field"><span>Unit</span>
+          <select name="estUnit">
+            <option value="h">hours</option><option value="m">minutes</option>
+            <option value="d">days</option><option value="w">weeks</option>
+          </select></label>
+      </div>
+
+      <div id="statsOnlyBlock">
+        <div class="sect-title">Time statistics<span class="hint">left blank = excluded from the statistics pool</span></div>
+
+        <label class="field"><span>Event type</span>
+          <input name="type" list="dlTypes" placeholder="Type a new one or pick a used type" autocomplete="off"></label>
+        <datalist id="dlTypes"></datalist>
+
+        <div class="row-unit">
+          <label class="field"><span>Actual time</span>
+            <input name="actualValue" type="number" min="0" step="0.1" inputmode="decimal" placeholder="blank = not counted"></label>
+          <label class="field"><span>Unit</span>
+            <select name="actualUnit">
+              <option value="h">hours</option><option value="m">minutes</option>
+              <option value="d">days</option><option value="w">weeks</option>
+            </select></label>
+        </div>
+
+        <div class="sect-title" style="border-top:none;padding-top:0;margin-top:6px">
+          Time log<span class="hint">add or remove entries; the total becomes the actual time</span>
+        </div>
+        <div id="logList"></div>
+        <button type="button" class="add-row" data-act="log-add"><svg><use href="#i-plus"/></svg>Add entry</button>
+        <div class="log-sum" id="logSum" hidden></div>
+      </div>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" class="btn ghost" data-act="close-dlg">Cancel</button>
+      <button type="submit" class="btn primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- plan dialog -->
+<dialog id="dlgPlan">
+  <form class="glass dlg-card" id="frmPlan" novalidate>
+    <div class="dlg-head">
+      <h2 id="dlgPlanTitle">New plan</h2>
+      <button type="button" class="icon-btn" data-act="close-dlg"><svg><use href="#i-x"/></svg></button>
+    </div>
+    <div class="dlg-body">
+      <label class="field"><span>Plan name</span>
+        <input name="name" maxlength="40" placeholder="e.g. exam prep / thesis / gym" autocomplete="off"></label>
+      <label class="field"><span>Note (optional)</span>
+        <input name="note" maxlength="120" placeholder="One line about this plan" autocomplete="off"></label>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" class="btn ghost" data-act="close-dlg">Cancel</button>
+      <button type="submit" class="btn primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- appearance dialog -->
+<dialog id="dlgSettings">
+  <div class="glass dlg-card">
+    <div class="dlg-head">
+      <h2>Appearance</h2>
+      <button type="button" class="icon-btn" data-act="close-dlg"><svg><use href="#i-x"/></svg></button>
+    </div>
+    <div class="dlg-body">
+      <div class="sect-title" style="margin-top:0;padding-top:0;border-top:none">Presets</div>
+      <div class="preset-grid">
+        <button class="preset" data-preset="pure">Pure liquid glass<small>neutral white / no tint / default</small></button>
+        <button class="preset" data-preset="frost">Minimal frost<small>low opacity / heavy blur / soft edge</small></button>
+        <button class="preset" data-preset="crystal">Clear crystal<small>high opacity / light blur / strong edge</small></button>
+        <button class="preset" data-preset="tinted">Warm-cold tint<small>liquid feel with a hue shift</small></button>
+      </div>
+
+      <div class="sect-title">Liquid-glass parameters</div>
+
+      <div class="slider-row">
+        <label for="sgFill">Opacity</label>
+        <input type="range" id="sgFill" min="0" max="60" step="1" value="14" data-g="fill">
+        <output id="sgFillV">14%</output>
+      </div>
+      <div class="slider-row">
+        <label for="sgBlur">Blur</label>
+        <input type="range" id="sgBlur" min="0" max="48" step="1" value="22" data-g="blur">
+        <output id="sgBlurV">22px</output>
+      </div>
+      <div class="slider-row">
+        <label for="sgSat">Saturation</label>
+        <input type="range" id="sgSat" min="100" max="220" step="5" value="155" data-g="sat">
+        <output id="sgSatV">155%</output>
+      </div>
+      <div class="slider-row">
+        <label for="sgHue">Hue</label>
+        <input type="range" id="sgHue" min="0" max="360" step="1" value="210" data-g="hue">
+        <output id="sgHueV">210&deg;</output>
+      </div>
+      <div class="slider-row">
+        <label for="sgTint">Tint strength</label>
+        <input type="range" id="sgTint" min="0" max="100" step="1" value="0" data-g="tint">
+        <output id="sgTintV">0%</output>
+      </div>
+      <div class="slider-row">
+        <label for="sgRadius">Corner radius</label>
+        <input type="range" id="sgRadius" min="4" max="40" step="1" value="22" data-g="radius">
+        <output id="sgRadiusV">22px</output>
+      </div>
+      <div class="slider-row">
+        <label for="sgEdge">Edge highlight</label>
+        <input type="range" id="sgEdge" min="0" max="100" step="1" value="100" data-g="edge">
+        <output id="sgEdgeV">100%</output>
+      </div>
+
+      <div class="sect-title">Other</div>
+      <div class="switch-row">
+        <div class="lbl">Light theme<small>a dark backdrop shows refraction better</small></div>
+        <button type="button" class="switch" id="swTheme" aria-checked="false" aria-label="Light theme"></button>
+      </div>
+      <div class="switch-row">
+        <div class="lbl">Animated light<small>composited CSS animation, off by default to save power</small></div>
+        <button type="button" class="switch" id="swMotion" aria-checked="false" aria-label="Animated light"></button>
+      </div>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" class="btn ghost" data-act="close-dlg">Done</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- import / export dialog -->
+<dialog id="dlgIO">
+  <div class="glass dlg-card">
+    <div class="dlg-head">
+      <h2>Import / export</h2>
+      <button type="button" class="icon-btn" data-act="close-dlg"><svg><use href="#i-x"/></svg></button>
+    </div>
+    <div class="dlg-body">
+      <div class="sect-title" style="margin-top:0;padding-top:0;border-top:none">Export</div>
+      <div class="io-list">
+        <button class="io-item" data-act="export-md">
+          <div class="nm"><b>Markdown (.md)</b><small>readable and re-importable: plans, event detail and type milestones</small></div>
+          <span class="go">Download</span>
+        </button>
+        <button class="io-item" data-act="export-txt">
+          <div class="nm"><b>Plain-text table (.txt)</b><small>tab separated, pastes straight into Excel or a note app</small></div>
+          <span class="go">Download</span>
+        </button>
+        <button class="io-item" data-act="export-json">
+          <div class="nm"><b>Full JSON backup (.json)</b><small>lossless, every field kept; the recommended format for moving data</small></div>
+          <span class="go">Download</span>
+        </button>
+      </div>
+
+      <div class="sect-title">Import</div>
+      <div class="dropzone" id="dropzone">Click to pick a file, or drop it here (.md / .txt / .json)</div>
+      <input type="file" id="fileInput" accept=".md,.markdown,.txt,.json,text/markdown,text/plain,application/json" hidden>
+      <textarea class="import-area" id="importArea" placeholder="Or paste Markdown or JSON straight in..."></textarea>
+      <button class="btn primary" style="width:100%;margin-top:10px" data-act="import-text">Import pasted text</button>
+
+      <div class="sect-title">Danger zone</div>
+      <button class="btn danger" style="width:100%" data-act="wipe">Erase all data</button>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" class="btn ghost" data-act="close-dlg">Close</button>
+    </div>
+  </div>
+</dialog>
+
+<div id="toastWrap"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+     Module 1 - constants and defaults
+     ========================================================= */
+  var STORAGE_KEY = 'evplan.liquid.v1';
+  var SCHEMA = 1;
+
+  var UNITS = {
+    m: { label: 'minute', short: 'min', toH: 1 / 60 },
+    h: { label: 'hour', short: 'h', toH: 1 },
+    d: { label: 'day', short: 'd', toH: 24 },
+    w: { label: 'week', short: 'w', toH: 168 }
+  };
+
+  // 20 h and 100 h are the default milestones; "Pure liquid glass" is the default appearance
+  var DEFAULT_GLASS = { fill: 14, blur: 22, sat: 155, hue: 210, tint: 0, radius: 22, edge: 100 };
+
+  var PRESETS = {
+    pure:    { name: 'Pure liquid glass', v: { fill: 14, blur: 22, sat: 155, hue: 210, tint: 0,  radius: 22, edge: 100 } },
+    frost:   { name: 'Minimal frost',  v: { fill: 8,  blur: 34, sat: 120, hue: 210, tint: 0,  radius: 26, edge: 55 } },
+    crystal: { name: 'Clear crystal',  v: { fill: 26, blur: 8,  sat: 175, hue: 210, tint: 0,  radius: 16, edge: 100 } },
+    tinted:  { name: 'Warm-cold tint', v: { fill: 18, blur: 24, sat: 170, hue: 205, tint: 46, radius: 24, edge: 85 } }
+  };
+
+  var PALETTE = [
+    '#6aa9ff', '#8f7bff', '#4fd6c2', '#ffc45e', '#ff7fa8', '#63d68a',
+    '#c58bff', '#ff9a5e', '#5ec8ff', '#e0d44f', '#ff6f9c', '#7de0b8'
+  ];
+
+  var MS_KEYS = ['entry', 'expert'];
+
+  /* =========================================================
+     Module 2 - helpers
+     ========================================================= */
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+
+  function uid(prefix) {
+    return (prefix || 'x') + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
+  function num(v, dflt) {
+    var n = Number(v);
+    return Number.isFinite(n) ? n : (dflt === undefined ? 0 : dflt);
+  }
+
+  // hours to a human-readable string
+  function fmtH(h) {
+    if (h == null || !Number.isFinite(h)) return '-';
+    if (h === 0) return '0h';
+    if (h < 1) return Math.round(h * 60) + ' min';
+    return (Math.round(h * 10) / 10) + 'h';
+  }
+
+  function fmtHLong(h) {
+    if (h == null || !Number.isFinite(h)) return 'not recorded';
+    if (h === 0) return '0 h';
+    if (h < 1) return Math.round(h * 60) + ' min';
+    return (Math.round(h * 10) / 10) + ' h';
+  }
+
+  function todayYMD() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function currentYM() { return todayYMD().slice(0, 7); }
+
+  function isYM(s) { return typeof s === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(s); }
+  function isYMD(s) { return typeof s === 'string' && /^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(s); }
+
+  function debounce(fn, ms) {
+    var t = 0;
+    return function () {
+      var args = arguments, self = this;
+      clearTimeout(t);
+      t = setTimeout(function () { fn.apply(self, args); }, ms);
+    };
+  }
+
+  function toHours(value, unit) {
+    var u = UNITS[unit] || UNITS.h;
+    return Math.max(0, num(value, 0) * u.toH);
+  }
+
+  // the estimate is shown in the unit the user typed, avoiding the "entered 3 days, shown 72h" disconnect
+  function shortUnit(unit) {
+    return unit === 'h' ? 'h' : (unit === 'm' ? 'min' : (unit === 'd' ? 'd' : 'w'));
+  }
+  function estText(ev) {
+    var v = Math.round(num(ev.estValue, 0) * 100) / 100;
+    return v + ' ' + shortUnit(ev.estUnit);
+  }
+
+  function fmtDateRange(ev) {
+    var a = ev.dateStart, b = ev.dateEnd;
+    if (isYMD(a) && isYMD(b)) return a.slice(5).replace('-', '/') + ' ~ ' + b.slice(5).replace('-', '/');
+    if (isYMD(a)) return a.slice(5).replace('-', '/') + ' onward';
+    if (isYMD(b)) return 'to ' + b.slice(5).replace('-', '/');
+    return '';
+  }
+
+  /* =========================================================
+     Module 3 - data layer
+     ========================================================= */
+  function defaultMilestone() {
+    return {
+      entry:  { hours: 20,  label: 'beginner', done: false },
+      expert: { hours: 100, label: 'proficient', done: false }
+    };
+  }
+
+  function makePlan(name, note) {
+    return {
+      id: uid('p'),
+      name: name || 'Untitled plan',
+      note: note || '',
+      collapsed: false,
+      ymCollapsed: {},
+      createdAt: Date.now()
+    };
+  }
+
+  function defaultState() {
+    return {
+      schema: SCHEMA,
+      settings: {
+        statsEnabled: true,
+        theme: 'dark',
+        motion: false,
+        glass: Object.assign({}, DEFAULT_GLASS),
+        view: 'plans',
+        statsType: ''
+      },
+      plans: [makePlan('Default plan', '')],
+      events: [],
+      types: {}
+    };
+  }
+
+  var state = defaultState();
+
+  /* migration and validation: tolerate old or partial data */
+  function normalize(data) {
+    var d = data && typeof data === 'object' ? data : {};
+    var base = defaultState();
+
+    var s = d.settings && typeof d.settings === 'object' ? d.settings : {};
+    base.settings.statsEnabled = s.statsEnabled !== false;
+    base.settings.theme = (s.theme === 'light') ? 'light' : 'dark';
+    base.settings.motion = !!s.motion;
+    base.settings.view = (s.view === 'stats') ? 'stats' : 'plans';
+    base.settings.statsType = typeof s.statsType === 'string' ? s.statsType : '';
+    if (s.glass && typeof s.glass === 'object') {
+      Object.keys(DEFAULT_GLASS).forEach(function (k) {
+        var v = num(s.glass[k], DEFAULT_GLASS[k]);
+        base.settings.glass[k] = v;
+      });
+    }
+
+    if (Array.isArray(d.plans) && d.plans.length) {
+      base.plans = d.plans.map(function (p) {
+        if (!p || typeof p !== 'object') return null;
+        return {
+          id: p.id || uid('p'),
+          name: String(p.name || 'Untitled plan').slice(0, 60),
+          note: String(p.note || '').slice(0, 200),
+          collapsed: !!p.collapsed,
+          ymCollapsed: (p.ymCollapsed && typeof p.ymCollapsed === 'object') ? p.ymCollapsed : {},
+          createdAt: num(p.createdAt, Date.now())
+        };
+      }).filter(Boolean);
+      if (!base.plans.length) base.plans = [makePlan('Default plan', '')];
+    }
+
+    var planIds = {};
+    base.plans.forEach(function (p) { planIds[p.id] = true; });
+
+    if (Array.isArray(d.events)) {
+      base.events = d.events.map(function (e) {
+        if (!e || typeof e !== 'object') return null;
+        var planId = e.planId;
+        if (!planIds[planId]) planId = base.plans[0].id;
+        return {
+          id: e.id || uid('e'),
+          planId: planId,
+          name: String(e.name || 'Untitled event').slice(0, 120),
+          type: String(e.type || '').slice(0, 40),
+          ym: isYM(e.ym) ? e.ym : currentYM(),
+          dateStart: isYMD(e.dateStart) ? e.dateStart : '',
+          dateEnd: isYMD(e.dateEnd) ? e.dateEnd : '',
+          estValue: Math.max(0, num(e.estValue, 1)),
+          estUnit: UNITS[e.estUnit] ? e.estUnit : 'h',
+          actual: (e.actual === null || e.actual === undefined || e.actual === '') ? null : Math.max(0, num(e.actual, 0)),
+          logs: Array.isArray(e.logs) ? e.logs.map(function (l) {
+            if (!l || typeof l !== 'object') return null;
+            return {
+              id: l.id || uid('l'),
+              date: isYMD(l.date) ? l.date : todayYMD(),
+              hours: Math.max(0, num(l.hours, 0)),
+              note: String(l.note || '').slice(0, 120)
+            };
+          }).filter(Boolean) : [],
+          done: !!e.done,
+          createdAt: num(e.createdAt, Date.now()),
+          doneAt: e.doneAt ? num(e.doneAt, 0) : null
+        };
+      }).filter(Boolean);
+    }
+
+    if (d.types && typeof d.types === 'object') {
+      Object.keys(d.types).forEach(function (k) {
+        var t = d.types[k];
+        if (!t || typeof t !== 'object') return;
+        base.types[k] = {
+          entry: {
+            hours: Math.max(0, num(t.entry && t.entry.hours, 20)),
+            label: String((t.entry && t.entry.label) || 'beginner').slice(0, 12),
+            done: !!(t.entry && t.entry.done)
+          },
+          expert: {
+            hours: Math.max(0, num(t.expert && t.expert.hours, 100)),
+            label: String((t.expert && t.expert.label) || 'proficient').slice(0, 12),
+            done: !!(t.expert && t.expert.done)
+          }
+        };
+      });
+    }
+
+    base.schema = SCHEMA;
+    return base;
+  }
+
+  var persist = debounce(function () {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (err) {
+      toast('Save failed: local storage may be full');
+    }
+  }, 220);
+
+  function commit() { persist(); }
+
+  /* query helpers */
+  function planById(id) {
+    for (var i = 0; i < state.plans.length; i++) if (state.plans[i].id === id) return state.plans[i];
+    return null;
+  }
+  function eventsOfPlan(planId) {
+    return state.events.filter(function (e) { return e.planId === planId; });
+  }
+  function eventById(id) {
+    for (var i = 0; i < state.events.length; i++) if (state.events[i].id === id) return state.events[i];
+    return null;
+  }
+  function estHoursOf(ev) { return toHours(ev.estValue, ev.estUnit); }
+
+  // actual time: a manual value wins; otherwise the log total is used when entries exist
+  function actualHoursOf(ev) {
+    if (ev.actual !== null && ev.actual !== undefined) return num(ev.actual, 0);
+    if (ev.logs && ev.logs.length) {
+      return ev.logs.reduce(function (s, l) { return s + num(l.hours, 0); }, 0);
+    }
+    return null;
+  }
+
+  function typeCfg(name) {
+    if (!state.types[name]) state.types[name] = defaultMilestone();
+    return state.types[name];
+  }
+  function typeCfgRead(name) {
+    return state.types[name] || defaultMilestone();
+  }
+
+  // statistics pool: tracking enabled and an actual time above zero
+  function statsPool() {
+    if (!state.settings.statsEnabled) return [];
+    return state.events.filter(function (e) {
+      var h = actualHoursOf(e);
+      return h !== null && h > 0;
+    });
+  }
+
+  /* =========================================================
+     Module 4 - appearance (liquid-glass variables)
+     ========================================================= */
+  function applyGlass() {
+    var g = state.settings.glass;
+    var r = document.documentElement.style;
+    r.setProperty('--fill', (clamp(g.fill, 0, 60) / 100).toFixed(3));
+    r.setProperty('--blur', clamp(g.blur, 0, 48) + 'px');
+    r.setProperty('--sat', clamp(g.sat, 100, 220) + '%');
+    r.setProperty('--hue', clamp(g.hue, 0, 360));
+    r.setProperty('--tintR', (clamp(g.tint, 0, 100) / 100).toFixed(3));
+    r.setProperty('--radius', clamp(g.radius, 4, 40) + 'px');
+    r.setProperty('--edge', (clamp(g.edge, 0, 100) / 100).toFixed(3));
+
+    document.documentElement.dataset.theme = state.settings.theme;
+    document.body.classList.toggle('bg-motion', !!state.settings.motion);
+
+    syncSettingsUI();
+  }
+
+  function syncSettingsUI() {
+    var g = state.settings.glass;
+    var map = [
+      ['sgFill', 'fill', '%'], ['sgBlur', 'blur', 'px'], ['sgSat', 'sat', '%'],
+      ['sgHue', 'hue', '\u00B0'], ['sgTint', 'tint', '%'], ['sgRadius', 'radius', 'px'],
+      ['sgEdge', 'edge', '%']
+    ];
+    map.forEach(function (m) {
+      var input = document.getElementById(m[0]);
+      var out = document.getElementById(m[0] + 'V');
+      if (input) {
+        input.value = g[m[1]];
+        paintRange(input);
+      }
+      if (out) out.textContent = g[m[1]] + m[2];
+    });
+
+    var swT = document.getElementById('swTheme');
+    if (swT) swT.setAttribute('aria-checked', state.settings.theme === 'light' ? 'true' : 'false');
+    var swM = document.getElementById('swMotion');
+    if (swM) swM.setAttribute('aria-checked', state.settings.motion ? 'true' : 'false');
+  }
+
+  // paints the filled part of a slider track
+  function paintRange(input) {
+    var min = num(input.min, 0), max = num(input.max, 100);
+    var pct = max === min ? 0 : ((num(input.value, 0) - min) / (max - min)) * 100;
+    input.style.setProperty('--p', pct + '%');
+  }
+
+  /* =========================================================
+     Module 5 - charts (hand-written SVG, no third-party library)
+     ========================================================= */
+  function polar(cx, cy, r, deg) {
+    var a = (deg - 90) * Math.PI / 180;
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  }
+
+  // donut sector path
+  function sectorPath(cx, cy, rO, rI, a0, a1) {
+    var large = (a1 - a0) > 180 ? 1 : 0;
+    var p0 = polar(cx, cy, rO, a0);
+    var p1 = polar(cx, cy, rO, a1);
+    var p2 = polar(cx, cy, rI, a1);
+    var p3 = polar(cx, cy, rI, a0);
+    return 'M' + p0[0].toFixed(2) + ' ' + p0[1].toFixed(2) +
+      ' A' + rO + ' ' + rO + ' 0 ' + large + ' 1 ' + p1[0].toFixed(2) + ' ' + p1[1].toFixed(2) +
+      ' L' + p2[0].toFixed(2) + ' ' + p2[1].toFixed(2) +
+      ' A' + rI + ' ' + rI + ' 0 ' + large + ' 0 ' + p3[0].toFixed(2) + ' ' + p3[1].toFixed(2) + ' Z';
+  }
+
+  /**
+   * Donut chart
+   * @param {Array<{label:string, value:number, color:string}>} items
+   * @param {string} centerValue large text in the centre
+   * @param {string} centerLabel small text in the centre
+   */
+  function donutSVG(items, centerValue, centerLabel) {
+    var total = items.reduce(function (s, i) { return s + i.value; }, 0);
+    if (!total) return '';
+
+    var cx = 110, cy = 110, rO = 96, rI = 68;
+    var ang = 0;
+
+    var paths = items.map(function (it) {
+      var sweep = (it.value / total) * 360;
+      // a single full-circle item keeps a hairline gap so the arc does not degenerate
+      var a0 = ang;
+      var a1 = ang + Math.min(sweep, 359.99);
+      ang += sweep;
+      return '<path d="' + sectorPath(cx, cy, rO, rI, a0, a1) +
+        '" fill="' + it.color + '" stroke="rgba(0,0,0,.16)" stroke-width=".6" opacity=".93"/>';
+    }).join('');
+
+    return '<svg viewBox="0 0 220 220" role="img" aria-label="Share of time donut chart">' +
+      '<defs><filter id="pieGlow" x="-20%" y="-20%" width="140%" height="140%">' +
+      '<feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000" flood-opacity=".28"/>' +
+      '</filter></defs>' +
+      '<g filter="url(#pieGlow)">' + paths + '</g>' +
+      '<circle cx="' + cx + '" cy="' + cy + '" r="' + (rI - 3) + '" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="1"/>' +
+      '</svg>' +
+      '<div class="center"><div class="v">' + esc(centerValue) + '</div><div class="k">' + esc(centerLabel) + '</div></div>';
+  }
+
+  function legendHTML(items, total) {
+    return '<div class="legend">' + items.map(function (it, i) {
+      var pct = total ? (it.value / total * 100) : 0;
+      return '<div class="li">' +
+        '<span class="sw" style="background:' + it.color + '"></span>' +
+        '<span class="nm">' + esc(it.label) + '</span>' +
+        '<span class="vl">' + fmtH(it.value) + '</span>' +
+        '<span class="pc">' + pct.toFixed(1) + '%</span>' +
+        '</div>';
+    }).join('') + '</div>';
+  }
+
+  // too many sectors collapse into "Other (N items)" so the chart and legend stay readable
+  function foldItems(items, maxSlices) {
+    if (items.length <= maxSlices) return items;
+    var head = items.slice(0, maxSlices - 1);
+    var rest = items.slice(maxSlices - 1);
+    var restSum = rest.reduce(function (s, i) { return s + i.value; }, 0);
+    return head.concat([{
+      label: 'Other (' + rest.length + ' items)',
+      value: restSum,
+      color: '#8d96a8'
+    }]);
+  }
+
+  /**
+   * Milestone progress bars
+   * @param {string} typeName
+   * @param {number} hours accumulated actual hours for this type
+   */
+  function progressHTML(typeName, hours) {
+    var cfg = typeCfgRead(typeName);
+    var entryH = Math.max(0.0001, num(cfg.entry.hours, 20));
+    var expertH = Math.max(0.0001, num(cfg.expert.hours, 100));
+    // once the proficient goal is exceeded the bar scales to the actual value, so it cannot overflow
+    var scale = Math.max(expertH, hours);
+
+    var entryPct = clamp(entryH / scale * 100, 0, 100);
+    var expertPct = clamp(expertH / scale * 100, 0, 100);
+    var fillPct = clamp(hours / scale * 100, 0, 100);
+
+    var tickEntry = entryPct > 2
+      ? '<i class="prog-tick" style="left:' + entryPct.toFixed(2) + '%" data-l="' + esc(cfg.entry.label) + '"></i>'
+      : '';
+    var tickExpert = expertPct > 2 && expertPct < 99.5
+      ? '<i class="prog-tick" style="left:' + expertPct.toFixed(2) + '%" data-l="' + esc(cfg.expert.label) + '"></i>'
+      : '';
+
+    function msRow(key) {
+      var m = cfg[key];
+      var atk = key === 'entry' ? 'entry' : 'expert';
+      return '<label class="ms' + (m.done ? ' done' : '') + '">' +
+        '<input type="checkbox" data-act="ms-done" data-type="' + esc(typeName) + '" data-ms="' + atk + '"' +
+        (m.done ? ' checked' : '') + '>' +
+        '<input class="mini txt" type="text" value="' + esc(m.label) + '" maxlength="6" ' +
+        'data-act="ms-label" data-type="' + esc(typeName) + '" data-ms="' + atk + '" aria-label="Milestone name">' +
+        '<input class="mini num" type="number" min="0" step="1" value="' + m.hours + '" ' +
+        'data-act="ms-hours" data-type="' + esc(typeName) + '" data-ms="' + atk + '" aria-label="Milestone target hours">' +
+        '<span class="u">h</span>' +
+        '</label>';
+    }
+
+    return '<div class="prog">' +
+      '<div class="prog-top">' +
+        '<span class="nm">' + esc(typeName) + '</span>' +
+        '<span class="hrs">' + fmtH(hours) + ' / ' + expertH + 'h</span>' +
+      '</div>' +
+      '<div class="prog-track" title="' + esc(fmtHLong(hours)) + '">' +
+        '<div class="prog-fill" style="width:' + fillPct.toFixed(2) + '%"></div>' +
+        tickEntry + tickExpert +
+      '</div>' +
+      '<div class="ms-row">' + msRow('entry') + msRow('expert') + '</div>' +
+      '</div>';
+  }
+
+  /* =========================================================
+     Module 6 - rendering
+     ========================================================= */
+  function render() {
+    renderTopbar();
+    renderPlans();
+    renderStats();
+    renderDock();
+  }
+
+  function renderTopbar() {
+    var btn = $('#btnStats');
+    var txt = $('#statsText');
+    if (btn && txt) {
+      btn.setAttribute('aria-pressed', state.settings.statsEnabled ? 'true' : 'false');
+      txt.textContent = state.settings.statsEnabled ? 'Stats on' : 'Stats off';
+    }
+  }
+
+  function renderDock() {
+    var tp = $('#tabPlans'), ts = $('#tabStats');
+    if (tp) tp.classList.toggle('on', state.settings.view === 'plans');
+    if (ts) ts.classList.toggle('on', state.settings.view === 'stats');
+    var vp = $('#viewPlans'), vs = $('#viewStats');
+    if (vp) vp.hidden = state.settings.view !== 'plans';
+    if (vs) vs.hidden = state.settings.view !== 'stats';
+  }
+
+  function groupByYm(list) {
+    var map = new Map();
+    list.forEach(function (e) {
+      var k = isYM(e.ym) ? e.ym : 'Unscheduled';
+      if (!map.has(k)) map.set(k, []);
+      map.get(k).push(e);
+    });
+    return Array.from(map.entries()).sort(function (a, b) {
+      if (a[0] === 'Unscheduled') return 1;
+      if (b[0] === 'Unscheduled') return -1;
+      return a[0] < b[0] ? 1 : -1; // newest year-month first
+    });
+  }
+
+  function eventRowHTML(ev) {
+    var showStats = state.settings.statsEnabled;
+    var act = actualHoursOf(ev);
+    var est = estHoursOf(ev);
+    var dateTxt = fmtDateRange(ev);
+
+    var meta = '';
+    if (showStats && ev.type) {
+      meta += '<span class="tag">' + esc(ev.type) + '</span>';
+    }
+    meta += '<span class="em" title="Estimated (about ' + fmtHLong(est) + ')">est ' + esc(estText(ev)) + '</span>';
+    if (showStats) {
+      if (act === null) {
+        meta += '<span class="em no" title="No actual time entered, so it is excluded from statistics">no actual</span>';
+      } else {
+        meta += '<span class="em hl" title="Actual time">actual ' + fmtH(act) + '</span>';
+      }
+    }
+    if (dateTxt) meta += '<span class="em">' + esc(dateTxt) + '</span>';
+
+    return '<div class="ev' + (ev.done ? ' is-done' : '') + '" data-act="ev-edit" data-id="' + ev.id + '" role="button" tabindex="0">' +
+      '<button class="chk" type="button" data-act="ev-toggle" data-id="' + ev.id +
+        '" role="checkbox" aria-checked="' + (ev.done ? 'true' : 'false') +
+        '" aria-label="Toggle completion"></button>' +
+      '<div class="ev-main">' +
+        '<div class="ev-title">' + esc(ev.name) + '</div>' +
+        '<div class="ev-meta">' + meta + '</div>' +
+      '</div>' +
+      '<button class="ev-del" type="button" data-act="ev-del" data-id="' + ev.id + '" aria-label="Delete event" title="Delete event">' +
+        '<svg><use href="#i-x"/></svg></button>' +
+      '</div>';
+  }
+
+  function planCardHTML(plan) {
+    var evs = eventsOfPlan(plan.id);
+    var totalActual = evs.reduce(function (s, e) {
+      var h = actualHoursOf(e);
+      return s + (h || 0);
+    }, 0);
+    var doneCount = evs.filter(function (e) { return e.done; }).length;
+
+    var metaBits = ['<span><b>' + evs.length + '</b> events</span>'];
+    if (evs.length) metaBits.push('<span>done <b>' + doneCount + '</b></span>');
+    if (state.settings.statsEnabled && totalActual > 0) {
+      metaBits.push('<span>total <b>' + fmtH(totalActual) + '</b></span>');
+    }
+    if (plan.note) metaBits.push('<span>' + esc(plan.note) + '</span>');
+
+    var body = '';
+    if (!evs.length) {
+      body = '<div class="empty" style="margin:6px 8px 12px;padding:26px 14px">' +
+        '<div class="big">No events yet</div>Use the plus button at the top right to add the first event to this plan' +
+        '</div>';
+    } else {
+      var groups = groupByYm(evs);
+      body = groups.map(function (g) {
+        var ym = g[0];
+        var list = g[1];
+        var collapsed = !!plan.ymCollapsed[ym];
+        var estSum = list.reduce(function (s, e) { return s + estHoursOf(e); }, 0);
+        var doneN = list.filter(function (e) { return e.done; }).length;
+
+        return '<div class="ym' + (collapsed ? ' is-collapsed' : '') + '" data-plan="' + plan.id + '" data-ym="' + esc(ym) + '">' +
+          '<div class="ym-head" data-act="ym-toggle">' +
+            '<svg class="chev"><use href="#i-chev"/></svg>' +
+            '<span>' + esc(ym) + '</span>' +
+            '<span class="count">' + doneN + '/' + list.length + ' / est ' + fmtH(estSum) + '</span>' +
+          '</div>' +
+          '<div class="ym-body"><div><div class="ym-list">' +
+            list.map(eventRowHTML).join('') +
+          '</div></div></div>' +
+          '</div>';
+      }).join('');
+    }
+
+    return '<section class="plan glass' + (plan.collapsed ? ' is-collapsed' : '') + '" data-plan-card="' + plan.id + '">' +
+      '<div class="plan-head" data-act="plan-toggle" data-id="' + plan.id + '">' +
+        '<svg class="chev"><use href="#i-chev"/></svg>' +
+        '<div class="plan-title">' +
+          '<h2>' + esc(plan.name) + '</h2>' +
+          '<div class="meta">' + metaBits.join('') + '</div>' +
+        '</div>' +
+        '<div class="plan-acts">' +
+          '<button class="icon-btn" type="button" data-act="plan-add-event" data-id="' + plan.id + '" title="New event in this plan" aria-label="New event"><svg><use href="#i-plus"/></svg></button>' +
+          '<button class="icon-btn" type="button" data-act="plan-edit" data-id="' + plan.id + '" title="Edit plan" aria-label="Edit plan"><svg><use href="#i-edit"/></svg></button>' +
+          '<button class="icon-btn" type="button" data-act="plan-del" data-id="' + plan.id + '" title="Delete plan" aria-label="Delete plan"><svg><use href="#i-trash"/></svg></button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="plan-body"><div class="plan-inner">' + body + '</div></div>' +
+      '</section>';
+  }
+
+  function renderPlans() {
+    var root = $('#planList');
+    if (!root) return;
+    if (!state.plans.length) {
+      root.innerHTML = '<div class="empty">' +
+        '<div class="big">No plans yet</div>' +
+        'Create a plan first (a plan is the event library), then add events to it' +
+        '<br><button class="btn primary" data-act="add-plan">New plan</button>' +
+        '</div>';
+      return;
+    }
+    root.innerHTML = state.plans.map(planCardHTML).join('');
+  }
+
+  function renderStats() {
+    var root = $('#statsRoot');
+    if (!root) return;
+
+    if (!state.settings.statsEnabled) {
+      root.innerHTML = '<div class="stat-card glass"><div class="stat-empty">' +
+        'Time statistics are off<br>turn them on at the top to see the charts' +
+        '<br><button class="btn ghost" data-act="toggle-stats">Turn on statistics</button>' +
+        '</div></div>';
+      return;
+    }
+
+    var pool = statsPool();
+    if (!pool.length) {
+      root.innerHTML = '<div class="stat-card glass"><div class="stat-empty">' +
+        '<b>Nothing to chart yet</b><br>' +
+        'An event only enters the statistics pool once its actual time is filled in' +
+        (state.events.length ? '' : '<br><button class="btn ghost" data-act="add-event">New first event</button>') +
+        '</div></div>';
+      return;
+    }
+
+    /* --- aggregate: by type --- */
+    var byType = new Map();
+    pool.forEach(function (e) {
+      var t = e.type && e.type.trim() ? e.type.trim() : 'uncategorised';
+      if (!byType.has(t)) byType.set(t, { hours: 0, events: [] });
+      var rec = byType.get(t);
+      rec.hours += actualHoursOf(e) || 0;
+      rec.events.push(e);
+    });
+
+    var typeEntries = Array.from(byType.entries())
+      .map(function (it, i) {
+        return { label: it[0], value: it[1].hours, events: it[1].events, color: PALETTE[i % PALETTE.length] };
+      })
+      .sort(function (a, b) { return b.value - a.value; });
+
+    var grandTotal = typeEntries.reduce(function (s, t) { return s + t.value; }, 0);
+
+    /* --- chart 1: share of total time per type --- */
+    var typePie = foldItems(typeEntries, 9);
+    var typeDonut = '<div class="stat-card glass">' +
+      '<h3><span class="idx">2</span>Share of total time per event type</h3>' +
+      '<div class="pie-wrap">' +
+        '<div class="pie">' + donutSVG(typePie, fmtH(grandTotal), 'total actual time') + '</div>' +
+        legendHTML(typePie, grandTotal) +
+      '</div>' +
+      '</div>';
+
+    /* --- chart 2: share per event inside the selected type --- */
+    var selType = state.settings.statsType;
+    if (!typeEntries.some(function (t) { return t.label === selType; })) {
+      selType = typeEntries[0] ? typeEntries[0].label : '';
+    }
+
+    var eventDonut = '';
+    if (selType) {
+      var cur = typeEntries.filter(function (t) { return t.label === selType; })[0];
+      var evItems = cur.events.map(function (e, i) {
+        return { label: e.name, value: actualHoursOf(e) || 0, color: PALETTE[i % PALETTE.length] };
+      }).sort(function (a, b) { return b.value - a.value; });
+
+      var evPie = foldItems(evItems, 9);
+
+      var chips = typeEntries.map(function (t) {
+        return '<button class="chip' + (t.label === selType ? ' on' : '') + '" ' +
+          'data-act="stats-type" data-type="' + esc(t.label) + '">' + esc(t.label) + '</button>';
+      }).join('');
+
+      eventDonut = '<div class="stat-card glass">' +
+        '<h3><span class="idx">1</span>Share of time per event within one type</h3>' +
+        '<div class="chips">' + chips + '</div>' +
+        '<div class="pie-wrap">' +
+          '<div class="pie">' + donutSVG(evPie, fmtH(cur.value), selType) + '</div>' +
+          legendHTML(evPie, cur.value) +
+        '</div>' +
+        '</div>';
+    }
+
+    /* --- chart 3: proficiency progress per type --- */
+    // show every type that has events in the pool (zero actual time included), so untouched goals stay visible
+    var allTypes = new Map();
+    state.events.forEach(function (e) {
+      var t = e.type && e.type.trim() ? e.type.trim() : '';
+      if (!t) return;
+      if (!allTypes.has(t)) allTypes.set(t, 0);
+    });
+    typeEntries.forEach(function (t) {
+      if (!allTypes.has(t.label)) allTypes.set(t.label, t.value);
+      else allTypes.set(t.label, t.value);
+    });
+    Object.keys(state.types).forEach(function (k) {
+      if (!allTypes.has(k)) allTypes.set(k, 0);
+    });
+
+    var progEntries = Array.from(allTypes.entries())
+      .sort(function (a, b) { return b[1] - a[1]; });
+
+    var progBlock = progEntries.length
+      ? progEntries.map(function (it) { return progressHTML(it[0], it[1]); }).join('')
+      : '<div class="stat-empty">No actual time recorded against a type yet</div>';
+
+    var progressCard = '<div class="stat-card glass">' +
+      '<h3><span class="idx">3</span>Proficiency progress (against editable goals)</h3>' +
+      progBlock +
+      '</div>';
+
+    root.innerHTML = eventDonut + typeDonut + progressCard;
+  }
+
+  /* =========================================================
+     Module 7 - toast
+     ========================================================= */
+  var toastSeq = 0;
+  function toast(msg, opts) {
+    opts = opts || {};
+    var wrap = $('#toastWrap');
+    if (!wrap) return;
+    var el = document.createElement('div');
+    el.className = 'toast';
+    var id = 't' + (++toastSeq);
+    el.dataset.tid = id;
+    el.innerHTML = '<span>' + esc(msg) + '</span>' +
+      (opts.undo ? '<button class="undo" data-act="undo" data-tid="' + id + '">Undo</button>' : '');
+    wrap.appendChild(el);
+
+    if (opts.undo) {
+      pendingUndo[id] = opts.undo;
+    }
+    var ttl = opts.ttl || (opts.undo ? 5200 : 2600);
+    setTimeout(function () {
+      el.classList.add('out');
+      setTimeout(function () {
+        if (el.parentNode) el.parentNode.removeChild(el);
+        delete pendingUndo[id];
+      }, 220);
+    }, ttl);
+    // cap the history
+    while (wrap.children.length > 3) wrap.removeChild(wrap.firstChild);
+  }
+
+  var pendingUndo = {};
+
+  /* =========================================================
+     Module 8 - dialog control
+     ========================================================= */
+  var dlgEvent = $('#dlgEvent');
+  var dlgPlan = $('#dlgPlan');
+  var dlgSettings = $('#dlgSettings');
+  var dlgIO = $('#dlgIO');
+
+  var editingEventId = null;
+  var editingPlanId = null;
+  var draftLogs = [];
+  var actualDirty = false;
+
+  function openDlg(d) {
+    if (!d) return;
+    if (d.open) { d.close(); }
+    if (typeof d.showModal === 'function') d.showModal();
+    else d.setAttribute('open', '');
+  }
+  function closeDlg(d) {
+    if (!d) return;
+    if (typeof d.close === 'function') d.close();
+    else d.removeAttribute('open');
+  }
+
+  function fillPlanSelect(selectedId) {
+    var sel = $('#frmEvent select[name="planId"]');
+    if (!sel) return;
+    sel.innerHTML = state.plans.map(function (p) {
+      return '<option value="' + p.id + '">' + esc(p.name) + '</option>';
+    }).join('');
+    if (selectedId) sel.value = selectedId;
+  }
+
+  function fillTypeDatalist() {
+    var dl = $('#dlTypes');
+    if (!dl) return;
+    var names = {};
+    state.events.forEach(function (e) { if (e.type && e.type.trim()) names[e.type.trim()] = true; });
+    Object.keys(state.types).forEach(function (k) { names[k] = true; });
+    dl.innerHTML = Object.keys(names).sort().map(function (n) {
+      return '<option value="' + esc(n) + '"></option>';
+    }).join('');
+  }
+
+  function renderLogList() {
+    var box = $('#logList');
+    var sum = $('#logSum');
+    if (!box) return;
+
+    if (!draftLogs.length) {
+      box.innerHTML = '<div style="font-size:12px;color:var(--text-mute);padding:6px 2px 10px">No entries yet. Fill in the actual time, or add log rows.</div>';
+    } else {
+      box.innerHTML = draftLogs.map(function (l, i) {
+        return '<div class="log-item" data-idx="' + i + '">' +
+          '<input type="date" value="' + esc(l.date) + '" data-log="date" aria-label="Entry date">' +
+          '<input type="number" min="0" step="0.1" value="' + (l.hours || '') + '" placeholder="hours" data-log="hours" inputmode="decimal" aria-label="Duration">' +
+          '<input type="text" value="' + esc(l.note) + '" placeholder="Note (optional)" maxlength="60" data-log="note" aria-label="Note">' +
+          '<button type="button" class="del" data-act="log-del" data-idx="' + i + '" aria-label="Delete entry"><svg><use href="#i-x"/></svg></button>' +
+          '</div>';
+      }).join('');
+    }
+
+    var total = draftLogs.reduce(function (s, l) { return s + num(l.hours, 0); }, 0);
+    if (sum) {
+      sum.hidden = !draftLogs.length;
+      if (draftLogs.length) {
+        sum.innerHTML = 'Log total <b>' + fmtHLong(total) + '</b> (' + draftLogs.length + ' entries) / written into the actual time above';
+      }
+    }
+  }
+
+  function recalcActualFromLogs() {
+    var input = $('#frmEvent input[name="actualValue"]');
+    var unitSel = $('#frmEvent select[name="actualUnit"]');
+    if (!input || !draftLogs.length) return;
+    var total = draftLogs.reduce(function (s, l) { return s + num(l.hours, 0); }, 0);
+    input.value = total ? (Math.round(total * 100) / 100) : '';
+    if (unitSel) unitSel.value = 'h';
+    actualDirty = false;
+  }
+
+  function openEventDialog(id, presetPlanId) {
+    editingEventId = id || null;
+    draftLogs = [];
+    actualDirty = false;
+
+    var frm = $('#frmEvent');
+    frm.reset();
+    $('#dlgEventTitle').textContent = id ? 'Edit event' : 'New event';
+
+    fillPlanSelect(presetPlanId || (state.plans[0] && state.plans[0].id));
+    fillTypeDatalist();
+
+    var block = $('#statsOnlyBlock');
+    if (block) block.style.display = state.settings.statsEnabled ? '' : 'none';
+
+    var ev = id ? eventById(id) : null;
+
+    if (ev) {
+      frm.elements['name'].value = ev.name;
+      frm.elements['planId'].value = ev.planId;
+      frm.elements['ym'].value = ev.ym;
+      frm.elements['dateStart'].value = ev.dateStart || '';
+      frm.elements['dateEnd'].value = ev.dateEnd || '';
+      frm.elements['estValue'].value = ev.estValue;
+      frm.elements['estUnit'].value = ev.estUnit;
+      frm.elements['type'].value = ev.type || '';
+      frm.elements['actualValue'].value = (ev.actual === null || ev.actual === undefined) ? '' : ev.actual;
+      frm.elements['actualUnit'].value = 'h';
+      draftLogs = ev.logs.map(function (l) {
+        return { id: l.id, date: l.date, hours: l.hours, note: l.note };
+      });
+      actualDirty = (ev.actual !== null && ev.actual !== undefined) && !draftLogs.length;
+    } else {
+      frm.elements['ym'].value = currentYM();
+      frm.elements['estValue'].value = 1;
+      frm.elements['estUnit'].value = 'h';
+      frm.elements['actualUnit'].value = 'h';
+      if (state.plans.length === 1) frm.elements['planId'].value = state.plans[0].id;
+    }
+
+    renderLogList();
+    openDlg(dlgEvent);
+
+    setTimeout(function () {
+      if (!ev) frm.elements['name'].focus();
+    }, 60);
+  }
+
+  function submitEvent() {
+    var frm = $('#frmEvent');
+    var rawName = String(frm.elements['name'].value || '').trim();
+    if (!rawName) { toast('Enter an event name'); frm.elements['name'].focus(); return; }
+
+    var ym = String(frm.elements['ym'].value || '');
+    if (!isYM(ym)) { toast('Pick the year and month (YYYY-MM)'); frm.elements['ym'].focus(); return; }
+
+    var planId = frm.elements['planId'].value;
+    if (!planById(planId)) planId = state.plans[0].id;
+
+    var ds = String(frm.elements['dateStart'].value || '');
+    var de = String(frm.elements['dateEnd'].value || '');
+    if (ds && de && de < ds) { toast('The end date cannot be earlier than the start date'); return; }
+
+    var estValue = Math.max(0, num(frm.elements['estValue'].value, 0));
+    var estUnit = UNITS[frm.elements['estUnit'].value] ? frm.elements['estUnit'].value : 'h';
+    var typeName = String(frm.elements['type'].value || '').trim().slice(0, 40);
+
+    var actualRaw = String(frm.elements['actualValue'].value || '').trim();
+    var actualUnit = UNITS[frm.elements['actualUnit'].value] ? frm.elements['actualUnit'].value : 'h';
+    var actual = null;
+    if (actualRaw !== '') {
+      actual = Math.round(toHours(actualRaw, actualUnit) * 100) / 100;
+    } else if (draftLogs.length) {
+      actual = Math.round(draftLogs.reduce(function (s, l) { return s + num(l.hours, 0); }, 0) * 100) / 100;
+    }
+
+    var cleanLogs = draftLogs
+      .filter(function (l) { return num(l.hours, 0) > 0; })
+      .map(function (l) {
+        return {
+          id: l.id || uid('l'),
+          date: isYMD(l.date) ? l.date : todayYMD(),
+          hours: Math.round(num(l.hours, 0) * 100) / 100,
+          note: String(l.note || '').slice(0, 120)
+        };
+      });
+
+    if (typeName) typeCfg(typeName);
+
+    if (editingEventId) {
+      var ev = eventById(editingEventId);
+      if (!ev) { closeDlg(dlgEvent); return; }
+      ev.name = rawName;
+      ev.planId = planId;
+      ev.ym = ym;
+      ev.dateStart = isYMD(ds) ? ds : '';
+      ev.dateEnd = isYMD(de) ? de : '';
+      ev.estValue = estValue;
+      ev.estUnit = estUnit;
+      ev.type = typeName;
+      ev.actual = actual;
+      ev.logs = cleanLogs;
+    } else {
+      var created = {
+        id: uid('e'),
+        planId: planId,
+        name: rawName,
+        type: typeName,
+        ym: ym,
+        dateStart: isYMD(ds) ? ds : '',
+        dateEnd: isYMD(de) ? de : '',
+        estValue: estValue,
+        estUnit: estUnit,
+        actual: actual,
+        logs: cleanLogs,
+        done: false,
+        createdAt: Date.now(),
+        doneAt: null
+      };
+      state.events.unshift(created);
+
+      // create the default 20 h / 100 h milestones when the type has no config yet
+      if (typeName) typeCfg(typeName);
+
+      // a completed plan expands automatically so the new event stays visible
+      var p = planById(planId);
+      if (p && p.collapsed) p.collapsed = false;
+      if (p && p.ymCollapsed[ym]) delete p.ymCollapsed[ym];
+    }
+
+    commit();
+    closeDlg(dlgEvent);
+    render();
+    toast(editingEventId ? 'Event updated' : 'Event created');
+    editingEventId = null;
+  }
+
+  function openPlanDialog(id) {
+    editingPlanId = id || null;
+    var frm = $('#frmPlan');
+    frm.reset();
+    $('#dlgPlanTitle').textContent = id ? 'Edit plan' : 'New plan';
+    var p = id ? planById(id) : null;
+    if (p) {
+      frm.elements['name'].value = p.name;
+      frm.elements['note'].value = p.note || '';
+    }
+    openDlg(dlgPlan);
+    setTimeout(function () { frm.elements['name'].focus(); }, 60);
+  }
+
+  function submitPlan() {
+    var frm = $('#frmPlan');
+    var name = String(frm.elements['name'].value || '').trim();
+    if (!name) { toast('Enter a plan name'); frm.elements['name'].focus(); return; }
+    var note = String(frm.elements['note'].value || '').trim();
+
+    if (editingPlanId) {
+      var p = planById(editingPlanId);
+      if (p) { p.name = name.slice(0, 40); p.note = note.slice(0, 120); }
+    } else {
+      state.plans.push(makePlan(name.slice(0, 40), note.slice(0, 120)));
+    }
+    commit();
+    closeDlg(dlgPlan);
+    render();
+    toast(editingPlanId ? 'Plan updated' : 'Plan created');
+    editingPlanId = null;
+  }
+
+  /* =========================================================
+     Module 9 - import / export
+     ========================================================= */
+  function pad2(n) { return String(n).padStart(2, '0'); }
+  function stamp() {
+    var d = new Date();
+    return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '-' +
+      pad2(d.getHours()) + pad2(d.getMinutes());
+  }
+
+  function download(filename, content, mime) {
+    var blob = new Blob([content], { type: (mime || 'text/plain') + ';charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 120);
+  }
+
+  function cellEscape(s) {
+    // the pipe is the field separator, so it is escaped to keep the structure intact
+    return String(s == null ? '' : s).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+  }
+  function cellUnescape(s) {
+    return String(s == null ? '' : s).replace(/\\\|/g, '|').trim();
+  }
+
+  function estToDisplay(ev) {
+    var u = UNITS[ev.estUnit] || UNITS.h;
+    // the stored label is singular ("hour"), so pluralise unless the value is exactly 1
+    var label = ev.estValue === 1 ? u.label : u.label + 's';
+    return ev.estValue + ' ' + label;
+  }
+
+  function buildMarkdown() {
+    var lines = [];
+    lines.push('# Event Planner export');
+    lines.push('');
+    lines.push('> Exported: ' + new Date().toLocaleString('en-GB'));
+    lines.push('> Schema version: ' + SCHEMA);
+    lines.push('> Statistics: ' + (state.settings.statsEnabled ? 'on' : 'off'));
+    lines.push('');
+
+    state.plans.forEach(function (plan) {
+      var evs = eventsOfPlan(plan.id);
+      lines.push('## Plan: ' + cellEscape(plan.name));
+      if (plan.note) lines.push('Note: ' + cellEscape(plan.note));
+      lines.push('');
+
+      if (!evs.length) {
+        lines.push('(no events in this plan)');
+        lines.push('');
+        return;
+      }
+
+      var groups = groupByYm(evs);
+      groups.forEach(function (g) {
+        lines.push('### ' + g[0]);
+        lines.push('');
+        g[1].forEach(function (ev) {
+          var act = actualHoursOf(ev);
+          var seg = [
+            (ev.done ? '- [x] ' : '- [ ] ') + cellEscape(ev.name),
+            'Type: ' + (ev.type ? cellEscape(ev.type) : 'uncategorised'),
+            'Estimated: ' + estToDisplay(ev),
+            'Actual: ' + (act === null ? 'not filled' : Math.round(act * 100) / 100 + ' h')
+          ];
+          if (ev.dateStart || ev.dateEnd) {
+            seg.push('Range: ' + (ev.dateStart || '') + (ev.dateEnd ? '~' + ev.dateEnd : ''));
+          }
+          lines.push(seg.join(' | '));
+          (ev.logs || []).forEach(function (l) {
+            lines.push('  - log ' + l.date + ' / ' + l.hours + ' h' + (l.note ? ' / ' + cellEscape(l.note) : ''));
+          });
+        });
+        lines.push('');
+      });
+    });
+
+    var typeKeys = Object.keys(state.types);
+    if (typeKeys.length) {
+      lines.push('## Type milestones');
+      lines.push('');
+      typeKeys.forEach(function (k) {
+        var c = typeCfgRead(k);
+        lines.push('- ' + cellEscape(k) + ': ' + cellEscape(c.entry.label) + '=' + c.entry.hours + ' h [' +
+          (c.entry.done ? 'x' : ' ') + '] / ' + cellEscape(c.expert.label) + '=' + c.expert.hours + ' h [' +
+          (c.expert.done ? 'x' : ' ') + ']');
+      });
+      lines.push('');
+    }
+
+    lines.push('---');
+    lines.push('');
+    lines.push('<!-- This file imports straight back into the tool; do not rename the "Type: / Estimated: / Actual:" fields by hand -->');
+    return lines.join('\n');
+  }
+
+  function buildTSV() {
+    var head = ['Plan', 'Year-month', 'Done', 'Event', 'Type', 'Est value', 'Est unit',
+      'Actual hours', 'Start date', 'End date', 'Log entries'];
+    var rows = [head.join('\t')];
+    state.plans.forEach(function (plan) {
+      eventsOfPlan(plan.id).forEach(function (ev) {
+        var act = actualHoursOf(ev);
+        rows.push([
+          plan.name.replace(/\t/g, ' '),
+          ev.ym,
+          ev.done ? '1' : '0',
+          ev.name.replace(/\t/g, ' '),
+          (ev.type || '').replace(/\t/g, ' '),
+          ev.estValue,
+          ev.estUnit,
+          act === null ? '' : Math.round(act * 100) / 100,
+          ev.dateStart || '',
+          ev.dateEnd || '',
+          (ev.logs || []).length
+        ].join('\t'));
+      });
+    });
+    return rows.join('\n');
+  }
+
+  var PH = { name: 'Name', type: 'Type', est: 'Estimated', act: 'Actual', range: 'Range' };
+
+  function parseMarkdown(text) {
+    var lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
+    var next = { plans: [], events: [], types: {} };
+
+    var curPlan = null;
+    var curYm = '';
+    var curEvent = null;
+    var inMilestones = false;
+
+    function ensurePlan() {
+      if (!curPlan) {
+        curPlan = makePlan('Imported plan', '');
+        next.plans.push(curPlan);
+      }
+      return curPlan;
+    }
+
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      var t = line.trim();
+      if (!t) continue;
+
+      // plan
+      var mPlan = t.match(/^##\s*(?:Plan|\u8BA1\u5212)[:\uFF1A]\s*(.+)$/);
+      if (mPlan) {
+        inMilestones = false;
+        curPlan = makePlan(cellUnescape(mPlan[1]).slice(0, 40), '');
+        next.plans.push(curPlan);
+        curYm = '';
+        curEvent = null;
+        continue;
+      }
+      var mNote = t.match(/^(?:Note|\u5907\u6CE8)[:\uFF1A]\s*(.*)$/);
+      if (mNote && curPlan) { curPlan.note = cellUnescape(mNote[1]).slice(0, 120); continue; }
+
+      // milestone section
+      if (/^##\s*(?:Type milestones|\u7C7B\u578B\u91CC\u7A0B\u7891)/.test(t)) {
+        inMilestones = true;
+        curEvent = null;
+        continue;
+      }
+      if (inMilestones) {
+        var mMs = t.match(/^[-*]\s*(.+?)[:\uFF1A]\s*(.+?)=([\d.]+)\s*(?:hours?|hrs?|h|\u5C0F\u65F6)\s*\[(.)\]\s*\/\s*(.+?)=([\d.]+)\s*(?:hours?|hrs?|h|\u5C0F\u65F6)\s*\[(.)\]/);
+        if (mMs) {
+          var tname = cellUnescape(mMs[1]);
+          if (tname) {
+            next.types[tname] = {
+              entry: { hours: num(mMs[3], 20), label: cellUnescape(mMs[2]).slice(0, 12) || 'beginner', done: mMs[4].toLowerCase() === 'x' },
+              expert: { hours: num(mMs[6], 100), label: cellUnescape(mMs[5]).slice(0, 12) || 'proficient', done: mMs[7].toLowerCase() === 'x' }
+            };
+          }
+        }
+        continue;
+      }
+
+      // year-month
+      var mYm = t.match(/^###\s*(.+)$/);
+      if (mYm) {
+        var ymRaw = mYm[1].trim();
+        curYm = isYM(ymRaw) ? ymRaw : (curYm || currentYM());
+        curEvent = null;
+        continue;
+      }
+
+      // time log (indented by two spaces or more)
+      var mLog = t.match(/^[-*]\s*(?:log|\u8BB0\u5F55)\s*(\d{4}-\d{2}-\d{2})\s*(?:[\u00B7\u30FB]|\/)\s*([\d.]+)\s*(?:hours?|h|\u5C0F\u65F6)\s*(?:[\u00B7\u30FB/]\s*(.*))?$/);
+      if (mLog && curEvent) {
+        curEvent.logs.push({
+          id: uid('l'),
+          date: mLog[1],
+          hours: num(mLog[2], 0),
+          note: cellUnescape(mLog[3] || '').slice(0, 120)
+        });
+        continue;
+      }
+
+      // event
+      var mEv = t.match(/^[-*]\s*\[( |x|X)\]\s*(.+)$/);
+      if (mEv) {
+        var done = mEv[1].toLowerCase() === 'x';
+        var body = mEv[2];
+        // a name may contain an escaped pipe \|; protect it with a placeholder before splitting on |
+        var safe = body.replace(/\\\|/g, '\u0001');
+        var parts = safe.split('|').map(function (s) {
+          return s.trim().replace(/\u0001/g, '|');
+        });
+        var name = parts[0] || 'Untitled event';
+
+        var rec = {
+          id: uid('e'),
+          planId: '',
+          name: name.slice(0, 120),
+          type: '',
+          ym: isYM(curYm) ? curYm : currentYM(),
+          dateStart: '',
+          dateEnd: '',
+          estValue: 1,
+          estUnit: 'h',
+          actual: null,
+          logs: [],
+          done: done,
+          createdAt: Date.now(),
+          doneAt: done ? Date.now() : null
+        };
+
+        for (var k = 1; k < parts.length; k++) {
+          var p = parts[k];
+          var mType = p.match(/^(?:Type|\u7C7B\u578B)[:\uFF1A]\s*(.*)$/);
+          if (mType) { rec.type = cellUnescape(mType[1]).slice(0, 40); if (rec.type === 'uncategorised' || rec.type === '\u672A\u5206\u7C7B') rec.type = ''; continue; }
+
+          var mEst = p.match(/^(?:Estimated|\u9884\u8BA1)[:\uFF1A]\s*([\d.]+)\s*(\S+)?$/);
+          if (mEst) {
+            rec.estValue = Math.max(0, num(mEst[1], 1));
+            var uTxt = String(mEst[2] || '');
+            var found = 'h';
+            // English labels match directly; the CJK spellings of older exports are kept as escapes
+            var CJK_UNIT = { '\u5206\u949F': 'm', '\u5C0F\u65F6': 'h', '\u5929': 'd', '\u5468': 'w' };
+            Object.keys(UNITS).forEach(function (uk) {
+              if (uTxt.indexOf(UNITS[uk].label) >= 0 || uTxt === UNITS[uk].short) found = uk;
+            });
+            Object.keys(CJK_UNIT).forEach(function (ck) {
+              if (uTxt.indexOf(ck) >= 0) found = CJK_UNIT[ck];
+            });
+            rec.estUnit = found;
+            continue;
+          }
+
+          var mAct = p.match(/^(?:Actual|\u5B9E\u9645)[:\uFF1A]\s*(.*)$/);
+          if (mAct) {
+            var av = mAct[1].trim();
+            if (/^\d/.test(av)) {
+              var mNum = av.match(/([\d.]+)/);
+              rec.actual = mNum ? Math.max(0, num(mNum[1], 0)) : null;
+            }
+            continue;
+          }
+
+          var mRange = p.match(/^(?:Range|\u533A\u95F4)[:\uFF1A]\s*(.*)$/);
+          if (mRange) {
+            var rv = mRange[1].trim();
+            var mBoth = rv.match(/^(\d{4}-\d{2}-\d{2})~(\d{4}-\d{2}-\d{2})$/);
+            if (mBoth) { rec.dateStart = mBoth[1]; rec.dateEnd = mBoth[2]; }
+            else if (isYMD(rv)) rec.dateStart = rv;
+            continue;
+          }
+        }
+
+        ensurePlan();
+        rec.planId = curPlan.id;
+        next.events.push(rec);
+        curEvent = rec;
+        continue;
+      }
+    }
+
+    // fallback: events with no plan of their own join the first plan
+    if (next.plans.length && next.events.length) {
+      var first = next.plans[0].id;
+      next.events.forEach(function (e) { if (!e.planId) e.planId = first; });
+    }
+
+    return next;
+  }
+
+  function parseTSV(text) {
+    var lines = String(text || '').replace(/\r\n/g, '\n').split('\n').filter(function (l) { return l.trim(); });
+    if (lines.length < 2) return { plans: [], events: [], types: {} };
+
+    var head = lines[0].split('\t').map(function (s) { return s.trim(); });
+    var idx = {};
+    head.forEach(function (h, i) { idx[h] = i; });
+
+    // header lookup: English first, then the CJK headers written by older exports
+    function pick(en, cjk, dflt) {
+      if (idx[en] !== undefined) return idx[en];
+      if (idx[cjk] !== undefined) return idx[cjk];
+      return dflt;
+    }
+    var col = {
+      plan: pick('Plan', '\u8BA1\u5212', 0),
+      ym: pick('Year-month', '\u5E74\u6708', 1),
+      done: pick('Done', '\u5B8C\u6210', 2),
+      name: pick('Event', '\u4E8B\u4EF6\u540D\u79F0', 3),
+      type: pick('Type', '\u7C7B\u578B', 4),
+      estValue: pick('Est value', '\u9884\u8BA1\u503C', 5),
+      estUnit: pick('Est unit', '\u9884\u8BA1\u5355\u4F4D', 6),
+      actual: pick('Actual hours', '\u5B9E\u9645\u5C0F\u65F6', 7),
+      ds: pick('Start date', '\u5F00\u59CB\u65E5\u671F', 8),
+      de: pick('End date', '\u7ED3\u675F\u65E5\u671F', 9)
+    };
+
+    var planMap = new Map();
+    var plans = [];
+    var events = [];
+
+    for (var i = 1; i < lines.length; i++) {
+      var c = lines[i].split('\t');
+      var pname = (c[col.plan] || 'Imported plan').trim() || 'Imported plan';
+      var p = planMap.get(pname);
+      if (!p) {
+        p = makePlan(pname.slice(0, 40), '');
+        planMap.set(pname, p);
+        plans.push(p);
+      }
+      var actRaw = (c[col.actual] || '').trim();
+      var uid2 = (c[col.estUnit] || 'h').trim();
+
+      events.push({
+        id: uid('e'),
+        planId: p.id,
+        name: (c[col.name] || 'Untitled event').trim().slice(0, 120),
+        type: (c[col.type] || '').trim().slice(0, 40),
+        ym: isYM((c[col.ym] || '').trim()) ? c[col.ym].trim() : currentYM(),
+        dateStart: isYMD((c[col.ds] || '').trim()) ? c[col.ds].trim() : '',
+        dateEnd: isYMD((c[col.de] || '').trim()) ? c[col.de].trim() : '',
+        estValue: Math.max(0, num(c[col.estValue], 1)),
+        estUnit: UNITS[uid2] ? uid2 : 'h',
+        actual: actRaw === '' ? null : Math.max(0, num(actRaw, 0)),
+        logs: [],
+        done: (c[col.done] || '').trim() === '1' || (c[col.done] || '').toLowerCase().trim() === 'true',
+        createdAt: Date.now(),
+        doneAt: null
+      });
+    }
+
+    return { plans: plans, events: events, types: {} };
+  }
+
+  function applyImport(parsed, mode) {
+    if (!parsed || (!parsed.plans.length && !parsed.events.length && !Object.keys(parsed.types || {}).length)) {
+      toast('Nothing parseable was found; please check the format');
+      return;
+    }
+
+    var incoming = normalize({
+      settings: state.settings,
+      plans: parsed.plans.length ? parsed.plans : [makePlan('Imported plan', '')],
+      events: parsed.events,
+      types: parsed.types
+    });
+
+    if (mode === 'merge') {
+      var idMap = {};
+      incoming.plans.forEach(function (p) {
+        var nu = makePlan(p.name, p.note);
+        idMap[p.id] = nu.id;
+        state.plans.push(nu);
+      });
+      incoming.events.forEach(function (e) {
+        e.planId = idMap[e.planId] || state.plans[0].id;
+        e.id = uid('e');
+        state.events.push(e);
+      });
+      Object.keys(incoming.types).forEach(function (k) {
+        if (!state.types[k]) state.types[k] = incoming.types[k];
+      });
+    } else {
+      state.plans = incoming.plans;
+      state.events = incoming.events;
+      state.types = incoming.types;
+    }
+
+    commit();
+    render();
+    toast('Import finished: ' + incoming.events.length + ' events / ' + incoming.plans.length + ' plans');
+    closeDlg(dlgIO);
+  }
+
+  function handleImportText(text) {
+    var s = String(text || '').trim();
+    if (!s) { toast('The content is empty'); return; }
+
+    if (s.charAt(0) === '{' || s.charAt(0) === '[') {
+      try {
+        var obj = JSON.parse(s);
+        if (Array.isArray(obj)) obj = { events: obj };
+        var norm = normalize(obj);
+        if (!norm.events.length && !norm.plans.length) { toast('No data found in the JSON'); return; }
+        if (!confirm('Importing JSON replaces all current data. Continue?\n(current: ' + state.events.length + ' events / ' + state.plans.length + ' plans)')) return;
+        state.plans = norm.plans;
+        state.events = norm.events;
+        state.types = norm.types;
+        if (obj.settings && obj.settings.glass) state.settings.glass = norm.settings.glass;
+        commit(); applyGlass(); render();
+        toast('JSON import finished: ' + norm.events.length + ' events');
+        closeDlg(dlgIO);
+        return;
+      } catch (err) {
+        toast('JSON parse failed: ' + err.message);
+        return;
+      }
+    }
+
+    // TSV detection: the first line holds a tab plus a Plan or Event header
+    var firstLine = s.split('\n')[0];
+    var isTSV = firstLine.indexOf('\t') >= 0 && (firstLine.indexOf('Plan') >= 0 || firstLine.indexOf('Event') >= 0 ||
+      firstLine.indexOf('\u8BA1\u5212') >= 0 || firstLine.indexOf('\u4E8B\u4EF6\u540D\u79F0') >= 0);
+    var parsed = isTSV ? parseTSV(s) : parseMarkdown(s);
+
+    if (!parsed.events.length) { toast('No events were parsed; please check the Markdown format'); return; }
+
+    if (!confirm('Importing replaces all current data. Continue?\n(current: ' + state.events.length + ' events / ' + state.plans.length + ' plans)')) return;
+    applyImport(parsed, 'replace');
+  }
+
+  /* =========================================================
+     Module 10 - interaction wiring (single event delegate)
+     ========================================================= */
+  function handleAction(act, el, evt) {
+    var id = el.dataset.id;
+    var planCard, ymEl;
+
+    switch (act) {
+      /* ---- views ---- */
+      case 'view':
+        state.settings.view = el.dataset.view === 'stats' ? 'stats' : 'plans';
+        commit();
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        break;
+
+      case 'toggle-stats':
+        toggleStats();
+        break;
+
+      case 'add-plan':
+        openPlanDialog(null);
+        break;
+
+      case 'add-event':
+        if (!state.plans.length) { openPlanDialog(null); return; }
+        openEventDialog(null, state.plans[0].id);
+        break;
+
+      /* ---- plans ---- */
+      case 'plan-toggle':
+        planCard = el.closest('.plan');
+        var p = planById(id);
+        if (p) {
+          p.collapsed = !p.collapsed;
+          if (planCard) planCard.classList.toggle('is-collapsed', p.collapsed);
+          commit();
+        }
+        break;
+
+      case 'plan-add-event':
+        evt.stopPropagation();
+        openEventDialog(null, id);
+        break;
+
+      case 'plan-edit':
+        evt.stopPropagation();
+        openPlanDialog(id);
+        break;
+
+      case 'plan-del':
+        evt.stopPropagation();
+        deletePlan(id);
+        break;
+
+      /* ---- year-month collapse ---- */
+      case 'ym-toggle':
+        ymEl = el.closest('.ym');
+        planCard = el.closest('.plan');
+        if (ymEl && planCard) {
+          var pid = ymEl.dataset.plan;
+          var ymKey = ymEl.dataset.ym;
+          var pp = planById(pid);
+          if (pp) {
+            var nowCollapsed = !pp.ymCollapsed[ymKey];
+            if (nowCollapsed) pp.ymCollapsed[ymKey] = true;
+            else delete pp.ymCollapsed[ymKey];
+            ymEl.classList.toggle('is-collapsed', nowCollapsed);
+            commit();
+          }
+        }
+        break;
+
+      /* ---- events ---- */
+      case 'ev-toggle':
+        evt.stopPropagation();
+        toggleEventDone(id);
+        break;
+
+      case 'ev-edit':
+        // clicking the blank area opens the editor; the checkbox and the delete button do not trigger it
+        if (evt.target.closest('[data-act="ev-toggle"],[data-act="ev-del"]')) return;
+        openEventDialog(id);
+        break;
+
+      case 'ev-del':
+        evt.stopPropagation();
+        deleteEvent(id);
+        break;
+
+      /* ---- time log ---- */
+      case 'log-add':
+        if (!state.settings.statsEnabled) { toast('Turn on time statistics first'); return; }
+        draftLogs.push({ id: uid('l'), date: todayYMD(), hours: 1, note: '' });
+        renderLogList();
+        recalcActualFromLogs();
+        var box = $('#logList');
+        if (box) {
+          var inputs = box.querySelectorAll('.log-item');
+          var last = inputs[inputs.length - 1];
+          if (last) {
+            var noteIn = last.querySelector('[data-log="note"]');
+            if (noteIn) noteIn.focus();
+          }
+        }
+        break;
+
+      case 'log-del':
+        var di = Number(el.dataset.idx);
+        if (Number.isFinite(di)) {
+          draftLogs.splice(di, 1);
+          renderLogList();
+          recalcActualFromLogs();
+        }
+        break;
+
+      /* ---- statistics ---- */
+      case 'stats-type':
+        state.settings.statsType = el.dataset.type || '';
+        commit();
+        renderStats();
+        break;
+
+      case 'ms-done':
+        var tname = el.dataset.type;
+        var key = el.dataset.ms;
+        if (tname && (key === 'entry' || key === 'expert')) {
+          var cfg = typeCfg(tname);
+          cfg[key].done = el.checked;
+          commit();
+          var row = el.closest('.ms');
+          if (row) row.classList.toggle('done', el.checked);
+          renderStats();
+        }
+        break;
+
+      /* ---- import / export ---- */
+      case 'export-md':
+        download('event-planner_' + stamp() + '.md', buildMarkdown(), 'text/markdown');
+        toast('Markdown exported');
+        break;
+
+      case 'export-txt':
+        download('event-planner_' + stamp() + '.txt', buildTSV(), 'text/plain');
+        toast('Plain-text table exported');
+        break;
+
+      case 'export-json':
+        download('event-planner-backup_' + stamp() + '.json', JSON.stringify(state, null, 2), 'application/json');
+        toast('JSON backup exported');
+        break;
+
+      case 'import-text':
+        handleImportText($('#importArea').value);
+        break;
+
+      case 'wipe':
+        if (!confirm('Erase all local data? This cannot be undone.\nExport a JSON backup first.')) return;
+        if (!confirm('Confirm once more: every plan and event will be deleted.')) return;
+        state = defaultState();
+        try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+        applyGlass();
+        render();
+        closeDlg(dlgIO);
+        toast('All data erased');
+        break;
+
+      /* ---- undo ---- */
+      case 'undo':
+        var tid = el.dataset.tid;
+        var fn = pendingUndo[tid];
+        if (typeof fn === 'function') {
+          fn();
+          delete pendingUndo[tid];
+          commit();
+          render();
+          toast('Restored');
+        }
+        break;
+
+      /* ---- closing ---- */
+      case 'close-dlg':
+        closeDlg(el.closest('dialog'));
+        break;
+    }
+  }
+
+  function toggleStats() {
+    state.settings.statsEnabled = !state.settings.statsEnabled;
+    commit();
+    render();
+    toast(state.settings.statsEnabled ? 'Time statistics on' : 'Time statistics off');
+  }
+
+  function toggleEventDone(id) {
+    var ev = eventById(id);
+    if (!ev) return;
+    ev.done = !ev.done;
+    ev.doneAt = ev.done ? Date.now() : null;
+
+    // patch in place instead of redrawing the whole table, so the scroll position survives
+    var row = document.querySelector('.ev[data-id="' + id + '"]');
+    if (row) {
+      row.classList.toggle('is-done', ev.done);
+      var chk = row.querySelector('.chk');
+      if (chk) chk.setAttribute('aria-checked', ev.done ? 'true' : 'false');
+    }
+    // the done counter in the plan header and the statistics both need a refresh
+    var plan = planById(ev.planId);
+    if (plan) {
+      var card = document.querySelector('[data-plan-card="' + plan.id + '"]');
+      if (card) {
+        var meta = card.querySelector('.plan-title .meta');
+        if (meta) {
+          var evs = eventsOfPlan(plan.id);
+          var doneN = evs.filter(function (e) { return e.done; }).length;
+          var bits = meta.querySelectorAll('span');
+          if (bits.length > 1) bits[1].innerHTML = 'done <b>' + doneN + '</b>';
+        }
+      }
+    }
+    commit();
+    if (state.settings.view === 'stats') renderStats();
+  }
+
+  function deleteEvent(id) {
+    var idx = state.events.findIndex(function (e) { return e.id === id; });
+    if (idx < 0) return;
+    var removed = state.events.splice(idx, 1)[0];
+    commit();
+    render();
+    toast('Deleted "' + removed.name.slice(0, 14) + (removed.name.length > 14 ? '...' : '') + '"', {
+      undo: function () { state.events.splice(idx, 0, removed); }
+    });
+  }
+
+  function deletePlan(id) {
+    var plan = planById(id);
+    if (!plan) return;
+    if (state.plans.length <= 1) { toast('At least one plan must remain'); return; }
+    var cnt = eventsOfPlan(id).length;
+    if (!confirm('Delete the plan "' + plan.name + '" and its ' + cnt + ' events?')) return;
+
+    var removedEvents = state.events.filter(function (e) { return e.planId === id; });
+    var idx = state.plans.findIndex(function (p) { return p.id === id; });
+    state.plans.splice(idx, 1);
+    state.events = state.events.filter(function (e) { return e.planId !== id; });
+    commit();
+    render();
+    toast('Plan deleted along with ' + removedEvents.length + ' events');
+  }
+
+  /* global delegate */
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+
+    // buttons inside a plan header must not toggle the collapse as well (each stops propagation)
+    var act = el.dataset.act;
+    if (!act) return;
+
+    handleAction(act, el, e);
+  });
+
+  // keyboard access: Enter or Space on an event row opens the editor
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var el = e.target.closest('.ev[data-act="ev-edit"]');
+    if (el && e.target === el) {
+      e.preventDefault();
+      openEventDialog(el.dataset.id);
+      return;
+    }
+    var card = e.target.closest('.plan-head[data-act="plan-toggle"]');
+    if (card && e.target === card) {
+      e.preventDefault();
+      card.click();
+    }
+  });
+
+  // milestone target and label are inline-editable; on blur the value is stored and the bar redraws
+  document.addEventListener('change', function (e) {
+    var el = e.target;
+    var act = el && el.dataset ? el.dataset.act : '';
+    if (act !== 'ms-hours' && act !== 'ms-label') return;
+
+    var tname = el.dataset.type;
+    var key = el.dataset.ms;
+    if (!tname || (key !== 'entry' && key !== 'expert')) return;
+
+    var cfg = typeCfg(tname);
+
+    if (act === 'ms-hours') {
+      var v = Math.round(Math.max(0, num(el.value, cfg[key].hours)) * 100) / 100;
+      cfg[key].hours = v;
+      el.value = v;
+    } else {
+      var label = String(el.value || '').trim().slice(0, 6);
+      if (!label) label = key === 'entry' ? 'beginner' : 'proficient';
+      cfg[key].label = label;
+      el.value = label;
+    }
+
+    commit();
+    renderStats();
+  });
+
+  /* =========================================================
+     Module 11 - form and settings wiring
+     ========================================================= */
+  $('#frmEvent').addEventListener('submit', function (e) {
+    e.preventDefault();
+    submitEvent();
+  });
+
+  $('#frmPlan').addEventListener('submit', function (e) {
+    e.preventDefault();
+    submitPlan();
+  });
+
+  // log inputs update the draft in place without a redraw, so focus is not lost
+  $('#logList').addEventListener('input', function (e) {
+    var input = e.target;
+    var field = input.dataset.log;
+    if (!field) return;
+    var item = input.closest('.log-item');
+    if (!item) return;
+    var i = Number(item.dataset.idx);
+    if (!Number.isFinite(i) || !draftLogs[i]) return;
+
+    if (field === 'hours') draftLogs[i].hours = Math.max(0, num(input.value, 0));
+    else if (field === 'date') draftLogs[i].date = input.value;
+    else if (field === 'note') draftLogs[i].note = String(input.value || '');
+  });
+
+  $('#logList').addEventListener('change', function (e) {
+    if (e.target.dataset.log === 'date' || e.target.dataset.log === 'hours') {
+      recalcActualFromLogs();
+      renderLogList();
+    }
+  });
+
+  // once the actual time is edited by hand, the log total no longer overwrites it
+  $('#frmEvent').addEventListener('input', function (e) {
+    if (e.target.name === 'actualValue') actualDirty = true;
+  });
+
+  /* appearance sliders */
+  $$('#dlgSettings input[type="range"][data-g]').forEach(function (input) {
+    var key = input.dataset.g;
+
+    var preview = function () {
+      state.settings.glass[key] = num(input.value, DEFAULT_GLASS[key]);
+      applyGlass();
+      paintRange(input);
+    };
+    input.addEventListener('input', preview);
+    input.addEventListener('change', function () { preview(); commit(); });
+  });
+
+  document.getElementById('swTheme').addEventListener('click', function () {
+    state.settings.theme = state.settings.theme === 'light' ? 'dark' : 'light';
+    applyGlass();
+    commit();
+  });
+
+  document.getElementById('swMotion').addEventListener('click', function () {
+    state.settings.motion = !state.settings.motion;
+    applyGlass();
+    commit();
+  });
+
+  $$('#dlgSettings .preset').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var p = PRESETS[btn.dataset.preset];
+      if (!p) return;
+      state.settings.glass = Object.assign({}, p.v);
+      applyGlass();
+      commit();
+      toast('Preset applied: ' + p.name);
+    });
+  });
+
+  document.getElementById('btnStats').addEventListener('click', toggleStats);
+  document.getElementById('btnSettings').addEventListener('click', function () { applyGlass(); openDlg(dlgSettings); });
+  document.getElementById('btnIO').addEventListener('click', function () { openDlg(dlgIO); });
+  document.getElementById('btnAddPlan').addEventListener('click', function () { openPlanDialog(null); });
+
+  /* file import */
+  var fileInput = $('#fileInput');
+  var dropzone = $('#dropzone');
+
+  dropzone.addEventListener('click', function () { fileInput.click(); });
+
+  fileInput.addEventListener('change', function () {
+    var f = fileInput.files && fileInput.files[0];
+    if (!f) return;
+    readImportFile(f);
+    fileInput.value = '';
+  });
+
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    dropzone.addEventListener(ev, function (e) {
+      e.preventDefault();
+      dropzone.classList.add('on');
+    });
+  });
+  ['dragleave', 'drop'].forEach(function (ev) {
+    dropzone.addEventListener(ev, function (e) {
+      e.preventDefault();
+      dropzone.classList.remove('on');
+    });
+  });
+  dropzone.addEventListener('drop', function (e) {
+    var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) readImportFile(f);
+  });
+
+  function readImportFile(file) {
+    if (file.size > 8 * 1024 * 1024) { toast('File too large (8 MB limit)'); return; }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var txt = String(reader.result || '');
+      $('#importArea').value = txt.slice(0, 400000);
+      handleImportText(txt);
+    };
+    reader.onerror = function () { toast('File read failed'); };
+    reader.readAsText(file, 'utf-8');
+  }
+
+  /* clicking the backdrop closes a dialog */
+  [dlgEvent, dlgPlan, dlgSettings, dlgIO].forEach(function (d) {
+    if (!d) return;
+    d.addEventListener('click', function (e) {
+      if (e.target === d) closeDlg(d);
+    });
+    d.addEventListener('cancel', function () {
+      // ESC also closes it
+    });
+  });
+
+  /* =========================================================
+     Module 12 - boot
+     ========================================================= */
+  (function boot() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) state = normalize(JSON.parse(raw));
+    } catch (err) {
+      console.warn('[Event Planner] failed to read local data, falling back to defaults', err);
+      state = defaultState();
+    }
+
+    // guarantee at least one plan
+    if (!state.plans.length) state.plans = [makePlan('Default plan', '')];
+
+    applyGlass();
+    render();
+
+    // first run: a light hint
+    try {
+      if (!localStorage.getItem(STORAGE_KEY + '.seen')) {
+        localStorage.setItem(STORAGE_KEY + '.seen', '1');
+        setTimeout(function () {
+          toast('Data lives only in this browser; export a JSON backup from time to time');
+        }, 900);
+      }
+    } catch (e) {}
+  })();
+
+})();
+</script>
+</body>
+</html>

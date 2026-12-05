@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finance Dashboard</title>
+<meta name="description" content="A finance dashboard that runs locally: import .md / .txt income and expense records, group them by category and compare against planned amounts. Data never leaves this machine.">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">Finance Dashboard</div>
+    <nav class="topbar-actions">
+      <label class="btn btn-primary" for="fileInput">Import file</label>
+      <input id="fileInput" type="file" accept=".md,.markdown,.txt,text/plain,text/markdown" hidden>
+      <button id="btnSample" class="btn" type="button">Load sample</button>
+      <button id="btnClear" class="btn" type="button">Clear</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="hero">
+    <h1>Income and expense overview</h1>
+    <p class="sub" id="sourceInfo">-</p>
+  </section>
+
+  <section id="dropzone" class="dropzone">
+    <p class="dz-title">Drop a .md or .txt file here, or use "Import file" at the top right</p>
+    <p class="dz-hint">Markdown tables and free-form lines are both accepted, and may be mixed. The file is parsed in this browser only; nothing is uploaded.</p>
+  </section>
+
+  <section class="kpi" id="kpi"></section>
+
+  <section class="controls">
+    <div class="ctl">
+      <span class="ctl-label">Scope</span>
+      <select id="month" class="select"></select>
+    </div>
+    <div class="ctl">
+      <span class="ctl-label">Chart side</span>
+      <div class="seg">
+        <button type="button" class="seg-btn active" data-side="expense">Expense</button>
+        <button type="button" class="seg-btn" data-side="income">Income</button>
+      </div>
+    </div>
+    <div class="ctl">
+      <span class="ctl-label">Line series</span>
+      <div class="seg">
+        <button type="button" class="seg-btn active" data-line="monthly">Per month</button>
+        <button type="button" class="seg-btn" data-line="cumulative">Cumulative</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="grid-2">
+    <div class="panel">
+      <h2>Share per category</h2>
+      <div id="donut"></div>
+    </div>
+    <div class="panel">
+      <h2>Actual vs planned</h2>
+      <div id="bars"></div>
+      <p class="note">A red bar marks a category past its plan (expense side) or short of its plan (income side). A dash in the planned column means no plan is set for that category.</p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Month-end comparison</h2>
+    <div id="line"></div>
+    <p class="note" id="lineNote"></p>
+  </section>
+
+  <section class="panel">
+    <h2>Category summary</h2>
+    <div id="tables"></div>
+    <p class="note">
+      Absolute diff = actual - planned; relative diff = absolute diff / planned. When the plan is 0 or not set, the relative diff shows a dash.
+      A positive diff on the expense side is overspend, a negative diff on the income side is a shortfall; both are marked in red.
+    </p>
+  </section>
+
+  <section class="panel">
+    <h2>Planned amounts</h2>
+    <div class="plan-howto">
+      <p><strong>Planned amounts can come from two channels, and they stack:</strong></p>
+      <ol>
+        <li><strong>Edit the config file (recommended)</strong>: open <code>config/plans.js</code>.
+          <code>default</code> holds the plan for every calendar month, <code>months['YYYY-MM']</code> overrides a specific month;
+          write the absolute planned expense or income for that category, without a sign; <code>null</code> or a deleted line means no plan.</li>
+        <li><strong>Edit inside the page</strong>: type into the table below and it applies immediately; values stay in this browser's localStorage, never written to a file, never uploaded.
+          Precedence: page override (month) &gt; page override (default) &gt; config file (month) &gt; config file (default).</li>
+      </ol>
+      <p class="plan-actions">
+        <span class="ctl-label">Editing</span>
+        <select id="planKey" class="select"></select>
+        <button id="btnExportPlans" class="btn btn-primary" type="button">Export plans.js</button>
+        <button id="btnClearOverride" class="btn" type="button">Clear page overrides</button>
+      </p>
+      <p class="note" id="planOverrideNote"></p>
+    </div>
+    <div id="plansBody"></div>
+  </section>
+
+  <section class="panel" id="alertsPanel">
+    <h2>Alerts</h2>
+    <div id="alerts"></div>
+  </section>
+
+  <section class="panel">
+    <h2>How to use</h2>
+    <details class="details">
+      <summary>Data format</summary>
+      <p>Two notations are supported and may be mixed in one file:</p>
+      <pre class="code">| Date | Category | Type | Amount | Note |
+| --- | --- | --- | --- | --- |
+| 2026-09-01 | Salary | income | 12000.00 | September pay |
+| 2026-09-02 | Food | expense | 38.50 | Supermarket run |
+
+2026-09-08 Transport -96.00 Metro and bus
+2026-09-21 Salary +12000.00 September pay</pre>
+      <ul>
+        <li>Amount: a positive number or a leading + means income; a negative number, a leading -, or (35.50) means expense.</li>
+        <li>A "Type" column, or a type word before the category or between category and amount, decides the direction, and the amount may then be written positive.</li>
+        <li>A type word placed after the amount (for example a note reading "-38.50 income") is treated as part of the note and cannot flip the direction.</li>
+        <li>Dates: YYYY-MM-DD, YYYY/MM/DD, YYYY.MM.DD and the CJK year/month/day form are all accepted.</li>
+        <li>Ignored: blank lines, # headings, &gt; quotes, &lt;!-- --&gt; comments, // comments, table separator rows.</li>
+        <li>Unparseable lines are not dropped; the Alerts panel reports line number, raw text and reason.</li>
+        <li>Category matching ignores case and spaces, and aliases can be declared in config/categories.js.</li>
+      </ul>
+    </details>
+    <details class="details">
+      <summary>What happens to an undefined category</summary>
+      <p>When the data carries a category that config/categories.js does not define, it <strong>keeps its raw name and forms a group of its own</strong> in the summary, the share chart and the bars. Nothing is merged, nothing is dropped;
+        the Alerts panel lists its direction, entry count, total and share. To register it officially, add one line to <code>config/categories.js</code> and reload.</p>
+    </details>
+    <details class="details">
+      <summary>Directory layout and moving the tool</summary>
+      <pre class="code">finance-dashboard/
+|-- index.html              entry point, double-click to open
+|-- config/
+|   |-- categories.js       category definitions
+|   `-- plans.js            planned amounts (budget) configuration
+|-- data/
+|   |-- sample.md           sample data file (can be dragged straight in)
+|   `-- sample.js           built-in sample (identical to sample.md)
+`-- assets/
+    |-- css/style.css
+    `-- js/parser.js, charts.js, app.js</pre>
+      <p>Config and data are kept apart: <code>config/</code> holds categories and planned amounts, <code>data/</code> holds the records only.
+        The whole directory can be copied elsewhere or pushed to a Git repository; there is no build step, no third-party dependency and no network request.</p>
+      <p>Before publishing: make sure <code>config/</code> and <code>data/</code> only contain figures and notes you are willing to make public,
+        and never put a name, account number, card number, key or absolute local path in them.</p>
+    </details>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <p>Everything is computed in this browser / no third-party dependency / no network request</p>
+</footer>
+
+<script src="config/categories.js"></script>
+<script src="config/plans.js"></script>
+<script src="data/sample.js"></script>
+<script src="assets/js/parser.js"></script>
+<script src="assets/js/charts.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

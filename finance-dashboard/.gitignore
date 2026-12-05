@@ -1,0 +1,16 @@
+# OS and editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+.vscode/
+.idea/
+
+# Local one-off exports (check the contents of an exported plans.js before moving it into config/)
+plans.local.js
+*.local.js
+
+# If you keep a real ledger in this directory, do not commit it
+data/private-*.md
+data/private-*.txt
